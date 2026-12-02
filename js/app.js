@@ -1741,7 +1741,7 @@ function pintarFinPuzle() {
       orden: 'La B antes que la A', limite: `Se acabaron los ${p.limite} turnos`,
     }[r.motivo];
     const porque = {
-      fallo: `Tu máx era ${r.meseta} y el paso pedía ${r.paso}.`,
+      fallo: `Tu máx era ${r.meseta} y el siguiente paso pedía ${r.paso}.`,
       roja: 'Las rojas se pueden subir, pero no cosechar.',
       orden: 'Hay que cosechar la A primero, y no a la vez que la B.',
       limite: `Se puede en ${p.minimo}: prueba otro camino.`,
@@ -1985,7 +1985,7 @@ function pintarFinTutorial() {
   } else {
     setText('fin-titulo', 'Fallo');
     const extra = n.falloExtra || 'En una partida, fallar devuelve el paso a 1 y se sigue. Aquí, deshaz y prueba otro camino.';
-    rec.innerHTML = `El paso pedía <b>${r.paso}</b> y tu grupo más grande (en rojo) era de <b>${r.meseta}</b>.` +
+    rec.innerHTML = `El siguiente paso pedía <b>${r.paso}</b> y tu grupo más grande (en rojo) era de <b>${r.meseta}</b>.` +
       `<span class="extra">${textoTut(extra)}</span>`;
     setText('fin-menu', '↻ Reiniciar');
     setText('fin-otra', '↶ Deshacer');
