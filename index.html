@@ -175,13 +175,17 @@ button.on{background:#F79A1F;color:#231500;border-color:#F79A1F;font-weight:600}
 .no-cupo{font-size:17px;font-weight:600;color:#ff7a45;margin-left:6px;font-variant-numeric:tabular-nums}
 .lbl{color:#8c7f6a;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
 .stat{display:flex;flex-direction:column;gap:1px}
+/* La frase bajo Unir y Máx (v11.35): qué toca hacer y cuánto margen hay. Reserva dos líneas para que el panal no salte. */
+.une-linea{margin:2px 0 6px;font-size:13.5px;line-height:1.35;color:#c9b99c;min-height:2.7em}
+.une-linea b{color:#ede4d3;font-weight:600}
+.une-linea .m-justo{color:#E3C87E;font-weight:700}.une-linea .m-falla{color:#e5484d;font-weight:700}
 .stat .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
 .ritmo{font-size:12px;color:#ff9f45;margin-left:4px}
 /* «7 / 18» de Expansión: el total, pequeño al lado. */
 .de{font-size:15px;color:#8c7f6a;margin-left:2px;font-variant-numeric:tabular-nums}
 /* Las huellas de Contagio, a la derecha de la cabecera de plagas: no le quitan
    una fila al panal (v10). */
-.huellas-cab{color:#8c7f6a}
+.huellas-cab{color:#8c7f6a;margin-left:auto}
 .huellas-cab b{color:#C79BD9}
 
 /* Segunda fila de datos: una línea de texto, no nueve columnas con etiqueta.
@@ -517,7 +521,7 @@ footer .sem{font-variant-numeric:tabular-nums}
 .fin-ayuda[hidden]{display:none}
 .pz-nivel .e .guiada,#fin .estrellas.guiada,.pz-min-guiada{color:#F28FB1}
 /* En un nivel, fuera lo de los otros modos. */
-#partida.es-puzle header,#partida.es-puzle .sub-con-info,#partida.es-puzle #leyenda,
+#partida.es-puzle header,#partida.es-puzle .une-linea,#partida.es-puzle .sub-con-info,#partida.es-puzle #leyenda,
 #partida.es-puzle #linea-items,#partida.es-puzle #riesgo,#partida.es-puzle footer,#partida.es-puzle #semilla-btn{display:none}
 /* En un nivel, los dos botones del final se reparten el ancho. */
 #fin.puzle .fin-botones > *{flex:1 1 0;white-space:nowrap}
@@ -574,7 +578,7 @@ footer .sem{font-variant-numeric:tabular-nums}
 .tira.grande small{font-size:10px}
 /* En la partida. */
 #partida.es-tutorial #barra,#partida.es-tutorial #puzle-cab,#partida.es-tutorial #puzle-pie,
-#partida.es-tutorial header,#partida.es-tutorial .sub-con-info,#partida.es-tutorial #leyenda,
+#partida.es-tutorial header,#partida.es-tutorial .une-linea,#partida.es-tutorial .sub-con-info,#partida.es-tutorial #leyenda,
 #partida.es-tutorial #linea-items,#partida.es-tutorial #riesgo,#partida.es-tutorial footer{display:none}
 #tut-cab{flex:none;display:flex;flex-direction:column;gap:8px;padding-bottom:2px}
 #tut-cab .tut-barra{padding:8px 2px 0}
@@ -804,6 +808,15 @@ footer .sem{font-variant-numeric:tabular-nums}
 .tj-casillas div{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border:1px solid #43372a;border-radius:10px;background:#15110c}
 .tj-casillas b{font-size:17px;font-variant-numeric:tabular-nums}
 .tj-casillas span{font-size:12px;font-weight:600;color:#9fd67a}
+.tj-dibujo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tj-dibujo figure{margin:0;background:#2a2218;border-radius:12px;padding:6px 6px 8px;text-align:center;font-size:12.5px;line-height:1.3;color:#c9b99c}
+.tj-dibujo figure b{display:block;color:#ede4d3;font-size:13px;margin-bottom:1px}
+.tj-dibujo svg{display:block;width:100%;max-width:150px;margin:0 auto;height:auto}
+.huellas-ayuda{all:unset;cursor:pointer;margin-left:6px;width:18px;height:18px;border-radius:9px;border:1px solid #8c7f6a;color:#c9b99c;font-size:12px;font-weight:700;text-align:center;line-height:18px}
+.leyenda-marcas{display:flex;gap:8px;align-items:flex-start;margin:6px 0 2px;padding:8px 10px;border:1px solid #43372a;border-radius:12px;background:#1c1710;font-size:13px;line-height:1.4;color:#c9b99c}
+.leyenda-marcas p{flex:1}.leyenda-marcas b{color:#ede4d3;font-weight:600}
+.leyenda-marcas button{all:unset;cursor:pointer;flex:none;padding:0 4px;font-size:18px;line-height:1;color:#8c7f6a}
+.mini-marca{display:inline-block;width:13px;height:13px;border:2.5px solid #e5484d;border-radius:4px;vertical-align:-2px}
 .tj-todas{all:unset;cursor:pointer;align-self:flex-start;font-size:13.5px;font-weight:600;color:#c9b99c;padding:2px 0}
 .tj-todas:hover{color:#ede4d3}
 .tj-todas:focus-visible{outline:2px solid #F79A1F;border-radius:4px}
@@ -1116,7 +1129,7 @@ footer .sem{font-variant-numeric:tabular-nums}
   <div class="tut-guia"><p class="tit" id="tut-titulo"></p><p class="consejo" id="tut-consejo"></p></div>
   <div class="tira" data-tira></div>
   <div class="tut-datos">
-    <div class="tut-n" id="tut-paso-caja"><span>PASO</span><b id="tut-paso">1</b></div>
+    <div class="tut-n" id="tut-paso-caja"><span>UNIR</span><b id="tut-paso">1</b></div>
     <div class="tut-n" id="tut-max-caja"><span>MÁX</span><b id="tut-max">1</b></div>
     <div class="tut-obj"><span id="tut-frase"></span><small id="tut-progreso"></small></div>
   </div>
@@ -1131,7 +1144,7 @@ footer .sem{font-variant-numeric:tabular-nums}
   </div>
   <div class="pz-datos">
     <div class="stat"><span class="lbl">Turno</span><span><span class="big" id="pz-turno">0</span><span class="de" id="pz-limite"></span></span></div>
-    <div class="stat"><span class="lbl">Paso</span><span class="big" id="pz-paso">1</span></div>
+    <div class="stat"><span class="lbl">Unir</span><span class="big" id="pz-paso">1</span></div>
     <div class="stat"><span class="lbl" id="pz-prog-lbl"></span><span><span class="big" id="pz-prog">0</span><span class="de" id="pz-prog-de"></span></span></div>
     <div class="stat"><span class="lbl">Mínimo</span><span class="pz-min" id="pz-min"></span></div>
   </div>
@@ -1155,7 +1168,7 @@ footer .sem{font-variant-numeric:tabular-nums}
     <span><span class="big" id="abiertas">0</span><span class="de" id="abiertas-de"></span></span>
   </div>
   <div class="stat">
-    <span class="lbl">Paso</span>
+    <span class="lbl">Unir</span>
     <span><span class="big" id="step">1</span><s class="no-cupo" id="paso-fallo"></s></span>
   </div>
   <div class="stat">
@@ -1163,6 +1176,7 @@ footer .sem{font-variant-numeric:tabular-nums}
     <span class="big" id="max">1</span>
   </div>
 </header>
+<p class="une-linea" id="une-linea"></p>
 <div class="sub-con-info"><div class="sub" id="datos"></div><button class="info-btn" id="datos-info" data-hoja="libre" aria-label="Cómo se juega Panal libre"><span class="info">i</span></button></div>
 
 <div class="leyenda" id="leyenda"></div>
@@ -1172,8 +1186,9 @@ footer .sem{font-variant-numeric:tabular-nums}
      la de helada en Invierno, y en los tres la línea del fallo. -->
 <div id="riesgo">
   <div id="plagas">
-    <div class="plagas-cab"><button type="button" class="plagas-titulo" id="plagas-titulo" data-hoja="plagas" aria-label="Cómo se espantan las plagas">Plagas · <b id="plagas-n">0</b> de <span id="plagas-tope">4</span><span class="info" aria-hidden="true">i</span></button><span class="huellas-cab" id="huellas-cab" hidden></span></div>
+    <div class="plagas-cab"><button type="button" class="plagas-titulo" id="plagas-titulo" data-hoja="plagas" aria-label="Cómo se espantan las plagas">Plagas · <b id="plagas-n">0</b> de <span id="plagas-tope">4</span><span class="info" aria-hidden="true">i</span></button><span class="huellas-cab" id="huellas-cab" hidden></span><button type="button" class="huellas-ayuda" id="huellas-ayuda" hidden aria-label="Qué son las celdas marcadas">?</button></div>
     <div class="plagas-fila" id="plagas-fila"></div>
+    <div class="leyenda-marcas" id="leyenda-marcas" hidden><p><span class="mini-marca" aria-hidden="true"></span> <b>Celda marcada</b>: arrástrala para limpiarla. Cada una que quede al final te resta <b data-const="HUELLA_RESTA">1.000</b> puntos. <b>El número</b> son los turnos que faltan para que se contagie.</p><button type="button" id="leyenda-marcas-x" aria-label="Cerrar">×</button></div>
   </div>
   <div class="sub-con-info" id="helada-fila"><span class="sub" id="helada" role="button" tabindex="0" aria-label="La helada: qué hace"></span><button class="info-btn" data-hoja="invierno" aria-label="Cómo se juega Invierno"><span class="info">i</span></button></div>
   <div class="linea" id="linea-fallo"></div>
@@ -1260,7 +1275,7 @@ footer .sem{font-variant-numeric:tabular-nums}
       </div>
       <div class="hoja-fila">
         <div class="ico-paso" aria-hidden="true"><span style="color:#6d6150">1</span><span style="color:#9a8d77">2</span><span style="color:#ede4d3">3</span><span style="color:#F79A1F">4…</span></div>
-        <p>Cada turno, el <b>paso</b> pide <b>una celda más</b>.</p>
+        <p>Cada turno hay que <b>unir una celda más</b>.</p>
       </div>
       <!-- La escalera con nombres (v11.2, T-49): seis hexágonos con número y nombre;
            la tira la pinta app.js desde NOMBRE_NIVEL y LEVEL_COLORS. -->
@@ -1281,8 +1296,8 @@ footer .sem{font-variant-numeric:tabular-nums}
         <p><b>Racha</b>: cada vez que cosechas sin haber fallado, sube 1. <b>Da igual cuántas celdas coseches</b>: lo que cuenta es cosechar. Si fallas, vuelve a cero.</p>
       </div>
       <div class="hoja-fila">
-        <div class="ico-pm" aria-hidden="true"><span>PASO<b>6</b></span><span>MÁX<b>4</b></span></div>
-        <p><b>Máx</b> es tu grupo más grande de celdas <b>juntas y al mismo nivel</b>. Si es menor que el paso, <b>fallas</b>: el paso vuelve a 1 y pierdes la racha.</p>
+        <div class="ico-pm" aria-hidden="true"><span>UNIR<b>6</b></span><span>MÁX<b>4</b></span></div>
+        <p><b>Máx</b> es tu grupo más grande de celdas <b>juntas y al mismo nivel</b>. Si es menor que lo que toca <b>unir</b>, <b>fallas</b>: vuelves a unir 1 y pierdes la racha.</p>
       </div>
       <div class="hoja-fila">
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="#ffd23f" stroke="rgba(0,0,0,.5)" stroke-width="1.5"/><text x="13" y="14" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#3a2a00">J</text></svg>
@@ -1443,7 +1458,7 @@ footer .sem{font-variant-numeric:tabular-nums}
       </div>
       <div class="hoja-fila">
         <span class="ico-seg" aria-hidden="true">↶</span>
-        <p>Si fallas (el paso no cabe) o rompes una regla, <b>pierdes el nivel</b>; pero cumplir el objetivo gana aunque el paso siguiente no quepa. Puedes <b>deshacer</b> y <b>reiniciar</b> siempre.</p>
+        <p>Si fallas (lo que toca unir no cabe) o rompes una regla, <b>pierdes el nivel</b>; pero cumplir el objetivo gana aunque la jugada siguiente ya no quepa. Puedes <b>deshacer</b> y <b>reiniciar</b> siempre.</p>
       </div>
       <div class="hoja-fila">
         <span class="ico-seg" aria-hidden="true" style="color:#F28FB1">●</span>
@@ -1538,8 +1553,10 @@ footer .sem{font-variant-numeric:tabular-nums}
     <!-- En consulta (v11.18): pasar entre las plagas ya descubiertas en este modo. -->
     <div class="tj-flechas" id="tarjeta-flechas" hidden><button id="tarjeta-ant" aria-label="Plaga anterior">‹</button><button id="tarjeta-sig" aria-label="Plaga siguiente">›</button></div></div>
   <p class="tj-pasa" id="tarjeta-pasa"></p>
+  <div class="tj-dibujo" id="tarjeta-dibujo" hidden></div>
   <div class="tj-quita" id="tarjeta-quita"><span class="tj-ico" id="tarjeta-ico" aria-hidden="true"></span><p id="tarjeta-quita-txt"></p></div>
-  <div class="tj-tabla" id="tarjeta-tabla"><p id="tarjeta-tabla-tit"></p><div class="tj-casillas" id="tarjeta-casillas"></div></div>
+  <button class="tj-todas" id="tarjeta-tabla-ver" hidden>Ver cuánto baja la escalera ›</button>
+  <div class="tj-tabla" id="tarjeta-tabla" hidden><p id="tarjeta-tabla-tit"></p><div class="tj-casillas" id="tarjeta-casillas"></div></div>
   <button class="tj-todas" id="tarjeta-todas">Ver todas las plagas ›</button>
   <div class="tj-pie"><span id="tarjeta-reloj">El reloj está parado.</span><button class="primario" id="tarjeta-ok">Entendido</button></div>
 </section>
@@ -1549,25 +1566,25 @@ footer .sem{font-variant-numeric:tabular-nums}
 <!-- La versión en cada script (v11.14, T-56): justo después de un push, un móvil
      podía quedarse con unos ficheros nuevos y otros viejos de la caché. Tiene que
      coincidir con VERSION (lo comprueba npm test). -->
-<script src="js/constants.js?v=11.34"></script>
-<script src="js/state.js?v=11.34"></script>
-<script src="js/bot-tonto.js?v=11.34"></script>
-<script src="js/guardado.js?v=11.34"></script>
+<script src="js/constants.js?v=11.35"></script>
+<script src="js/state.js?v=11.35"></script>
+<script src="js/bot-tonto.js?v=11.35"></script>
+<script src="js/guardado.js?v=11.35"></script>
 <!-- El código de partida y el historial (v11.4): funciones puras. -->
-<script src="js/historial.js?v=11.34"></script>
-<script src="js/render.js?v=11.34"></script>
-<script src="js/input.js?v=11.34"></script>
+<script src="js/historial.js?v=11.35"></script>
+<script src="js/render.js?v=11.35"></script>
+<script src="js/input.js?v=11.35"></script>
 <!-- Los niveles del modo Puzzle (v11): sólo datos, los escribe `npm run puzles -- meter`. -->
-<script src="js/puzles.js?v=11.34"></script>
+<script src="js/puzles.js?v=11.35"></script>
 <!-- El tutorial (v11.2): sus ocho niveles, sólo datos, aparte de los de Puzzle. -->
-<script src="js/tutorial.js?v=11.34"></script>
+<script src="js/tutorial.js?v=11.35"></script>
 <!-- La pista de Puzzle (v11.10, T-54): el resolutor de la máquina, tal cual, y
      lo que lo usa. Se carga para todos; sólo busca al pedir una pista. -->
-<script src="puzles/objetivos.js?v=11.34"></script>
-<script src="puzles/buscador.js?v=11.34"></script>
-<script src="puzles/juego.js?v=11.34"></script>
-<script src="js/pista.js?v=11.34"></script>
-<script src="js/vibracion.js?v=11.34"></script>
-<script src="js/app.js?v=11.34"></script>
+<script src="puzles/objetivos.js?v=11.35"></script>
+<script src="puzles/buscador.js?v=11.35"></script>
+<script src="puzles/juego.js?v=11.35"></script>
+<script src="js/pista.js?v=11.35"></script>
+<script src="js/vibracion.js?v=11.35"></script>
+<script src="js/app.js?v=11.35"></script>
 </body>
 </html>

@@ -223,7 +223,7 @@ const OBJETIVO_INFO = {
 // ---------------------------------------------------------------------------
 // Cada cuántos turnos crece un grupo. **Es la dificultad de Contagio**: escala su
 // propia fuente de presión (Instrucciones §5.14).
-const CONTAGIO_CADA = { normal: 5, dificil: 4 };
+const CONTAGIO_CADA = { normal: 7, dificil: 5 };
 const TURNOS_CONTAGIO = 65;
 const HUELLA_RESTA = 1000;
 // Sólo se contagia la cría: sobre agua y cera no hay nada que infectar, y la
@@ -431,19 +431,19 @@ function tarjetaPlaga(modo, tipo, dificultad = 'normal') {
     velutina: { pasa: `La avispa asiática: **${V} celdas** bajan a cera. Después tienes **${CALMA_TRAS_VELUTINA} turnos de calma**.`,
                 quita: `Usa la calma para preparar una **cosecha de ${G}**: mientras no la bajes, vuelve en cada fallo.` },
   } : {
-    varroa:   { pasa: `Al fallar llegan los ácaros: tu celda más alta baja a cera y _queda marcada_. Cada **${cada}** turnos, la marca salta a una celda de cría vecina y la baja a cera.`,
-                quita: `**Cosecha las celdas marcadas** para limpiarlas: al final, cada una que quede resta **${milesES(HUELLA_RESTA)}** puntos.` },
-    polilla:  { pasa: 'Ha dejado un **capullo**, y su celda _queda marcada_. Si vuelves a fallar, eclosiona y llega la seda.',
+    varroa:   { pasa: `Cuando **fallas**, la varroa baja tu celda más alta a cera y la _marca_. Cada **${cada}** turnos se contagia a otra celda de cría de al lado.`,
+                quita: `**Arrastra las celdas marcadas** para limpiarlas. Cada una que quede al final **te resta ${milesES(HUELLA_RESTA)}** puntos.` },
+    polilla:  { pasa: 'Ha dejado un **capullo** en una celda, que _queda marcada_. Si vuelves a **fallar**, eclosiona y llega la seda.',
                 quita: `**Cualquier cosecha** que toque el capullo o una celda de al lado lo quita. Si queda al final, **su celda resta ${milesES(HUELLA_RESTA)} puntos**.` },
     seda,
-    velutina: { pasa: `La avispa asiática: **${V} celdas** bajan a cera y _quedan marcadas_; la marca crece cada **${cada}** turnos. Después tienes **${CALMA_TRAS_VELUTINA} turnos de calma**.`,
+    velutina: { pasa: `La avispa asiática baja **${V} celdas** a cera y las _marca_; la marca crece cada **${cada}** turnos. Después tienes **${CALMA_TRAS_VELUTINA} turnos de calma**.`,
                 quita: `Usa la calma para una **cosecha de ${G}**: baja la escalera, y si cae sobre las marcadas, también las limpia. Al final, **cada celda marcada que quede resta ${milesES(HUELLA_RESTA)} puntos**.` },
   };
   return {
     etiqueta: `Nueva plaga · ${info.peldano} de ${DESASTRES_VISIBLES.length}`, nombre: info.nombre,
     // La de consulta, al tocarla en la fila (v11.18): ya no es nueva.
     etiquetaConsulta: `Plaga · ${info.peldano} de ${DESASTRES_VISIBLES.length}`,
-    alerta: false, ...textos[tipo],
+    alerta: false, dibujo: tipo, ...textos[tipo],
     tabla: modo === 'contagio' ? 'Para bajar la escalera, cuanto más grande la cosecha, más bajas:'
                                : 'Cuanto más grande la cosecha, más bajas:',
     reloj: !!CONFIG_MODO[modo].reloj,
@@ -493,7 +493,7 @@ function tieneDificultad(modo) {
 // jugando en el móvil no hay forma de saber si lo que tienes delante es lo
 // último que se subió.
 // Se mantiene a mano y tiene que coincidir con package.json (ver Recetas).
-const VERSION = 'v11.34';
+const VERSION = 'v11.35';
 
 // Opinar (v11.14, T-56, §5.107; dentro del juego desde la v11.16, §5.109): una hoja
 // del juego con las preguntas del formulario de Google; al enviar, el juego manda

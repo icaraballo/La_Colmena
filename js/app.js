@@ -79,11 +79,17 @@ async function copiarTexto(txt) {
   }
 }
 
+// El grupo más grande, a la vista en el nivel 7 del tutorial (los que llevan late: 'max').
+function grupoVivoTutorial() {
+  if (!enTutorial() || S.gameOver || nivelTutorial().late !== 'max') return null;
+  return [...grupoMeseta(S)];
+}
+
 function redraw(now = performance.now()) {
   const ready = dragReady(S);
   const q = abririaAhora(ready);
   draw(ctx, S, { cells: drag.cells, ready, fuera: drag.fuera, abejas, destellos, abriria: q && q.tocadas,
-                 guia: guiaTutorial() || guiaPuzzle(), explica: explicacionFallo() }, now);
+                 guia: guiaTutorial() || guiaPuzzle(), explica: explicacionFallo(), grupoVivo: grupoVivoTutorial() }, now);
   updateHud(now);
   pintarFin();
 }
@@ -459,7 +465,7 @@ function pintarEscalaExpansion(dif) {
 function rellenarConstantes() {
   const valores = { COSECHA_GRANDE, COSECHA_LIMPIA, SEDA_TURNOS, ITEM_TURNOS, CALMA_TRAS_VELUTINA,
                     MAX_LEVEL, RELOJ_INICIAL, RELOJ_TECHO, RELOJ_ACELERA_CADA, PUNTOS_POR_SEGUNDO,
-                    TURNOS_CONTAGIO, HUELLA_RESTA: HUELLA_RESTA.toLocaleString('es-ES'),
+                    TURNOS_CONTAGIO, HUELLA_RESTA: milesES(HUELLA_RESTA),
                     CONTAGIO_CADA_NORMAL: CONTAGIO_CADA.normal, CONTAGIO_CADA_DIFICIL: CONTAGIO_CADA.dificil,
                     N_CERRADAS: CERRADAS_EXPANSION.length, VELUTINA_CELDAS: VELUTINA_CELDAS.join('-'),
                     PUZZLE_PISTA_TRAS, PUZZLE_SOLUCION_TRAS, GUIADA_ESTRELLAS: '★'.repeat(PUZZLE_GUIADA_ESTRELLAS) };
@@ -797,6 +803,20 @@ function tituloFin(cfg) {
 // El relleno de una plaga pisada, más encendido cuanto más arriba (v8).
 const ROJO_PISADA = ['#a0442f', '#ab4832', '#b74c36', '#c2503a'];
 
+// La frase bajo Unir y Máx (v11.35): qué toca hacer y cuánto margen queda. «Máximo» es
+// el grupo más grande que tienes (el Máx de arriba); si baja de lo que toca unir, se falla,
+// y por eso el turno del fallo lo dice con las mismas palabras. En la danza (∞) no hay nada
+// que decir.
+function fraseUne(unir, maximo, danza, fallo) {
+  if (danza) return '';
+  if (fallo) return `<span class="m-falla">Fallaste: te pedían unir ${fallo} celdas juntas.</span>`;
+  const celdas = unir === 1 ? '1 celda' : `${unir} celdas`;
+  const margen = maximo > unir ? `te sobra${maximo - unir === 1 ? '' : 'n'} ${maximo - unir}.`
+    : maximo === unir ? '<span class="m-justo">justo, sin margen.</span>'
+    : `<span class="m-falla">te falta${unir - maximo === 1 ? '' : 'n'} ${unir - maximo} y fallarás.</span>`;
+  return `Une <b>${celdas}</b> del mismo nivel. Tu máximo es <b>${maximo}</b>: ${margen}`;
+}
+
 function updateHud(now = performance.now()) {
   const cfg = CONFIG_MODO[S.modo];
   if (cfg.puzle) { if (enTutorial()) pintarHudTutorial(); else pintarHudPuzle(); return; }
@@ -810,6 +830,7 @@ function updateHud(now = performance.now()) {
   setText('step', S.danza ? '∞' : S.step);
   setText('max', biggest);
   setText('paso-fallo', destelloFallo ? falloPaso : '');
+  setHtml('une-linea', fraseUne(S.step, biggest, S.danza, destelloFallo ? falloPaso : 0));
   document.getElementById('step').className = 'big' + (destelloFallo ? ' fallo' : '');
   document.getElementById('max').className = 'big' +
     (destelloFallo ? ' fallo' : !S.danza && biggest === S.step ? ' cuidado' : '');
@@ -846,6 +867,14 @@ function updateHud(now = performance.now()) {
     const n = celdasMarcadas(S);
     const html = `Huellas <b>${n}</b>` + (n ? ` · <b>−${penalizacionHuellas(S).toLocaleString('es-ES')}</b>` : '');
     if (hc.innerHTML !== html) hc.innerHTML = html;
+    // Leyenda de marcas: sola la primera vez que sale una (hasta cerrarla una vez), y con
+    // la «?» cuando se quiera. Sin ninguna celda marcada no hay nada que explicar.
+    if (n && !leyendaMarcasAuto && !tarjetaVista('leyenda.marcas')) { leyendaMarcas = true; leyendaMarcasAuto = true; }
+    document.getElementById('huellas-ayuda').hidden = !n;
+    document.getElementById('leyenda-marcas').hidden = !(leyendaMarcas && n);
+  } else {
+    document.getElementById('huellas-ayuda').hidden = true;
+    document.getElementById('leyenda-marcas').hidden = true;
   }
 
   // Invierno: lo que muerde la helada si fallas (v7), en su propia fila desde
@@ -955,7 +984,7 @@ function pintarLineas(cfg, biggest) {
     txt = logFallo; cls = logFalloClase;
   } else if (!S.danza && biggest === S.step) {
     // El juego sabe antes que tú que vas a fallar. Aprovecharlo.
-    txt = 'Última jugada posible con este paso';
+    txt = 'Última jugada posible';
     cls = 'linea tight';
   }
   // La pista «si cosechas ahora…» (v7) se quitó en la v8.4: la escala fija de la
@@ -975,6 +1004,7 @@ let logItems = '', logItemsEn = -1;
 let logFallo = '', logFalloEn = -1, logFalloClase = 'linea';
 // El destello de paso y máx, la plaga que se enciende y la cascada al espantar.
 let falloEn = -1, falloT0 = 0, falloPaso = 0;
+let leyendaMarcas = false, leyendaMarcasAuto = false;   // leyenda de celdas marcadas
 let plagaNueva = null, cascada = null;
 const CASCADA_MS = 400;
 
@@ -1012,6 +1042,39 @@ function programarTarjeta(clave, tipo, espera) {
   }, espera);
 }
 const HEX_HELADA = `<svg viewBox="0 0 46 40" aria-hidden="true"><polygon points="${HEX}" fill="#7fd4ff"/><g stroke="#1c1710" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M23 10v21M14 15.5l18 10M14 25.5l18-10"/></g></svg>`;
+// El dibujo de antes y después de cada plaga en la tarjeta (v11.35): un panal de 7 celdas
+// con los colores del juego. La celda marcada lleva el borde rojo de las huellas (sólo en
+// Contagio); el capullo, un punto naranja; la seda, las vecinas apagadas.
+function dibujoPlaga(tipo, conMarca) {
+  const P = [[0, 0], [1, 0], [.5, .87], [-.5, .87], [-1, 0], [-.5, -.87], [.5, -.87]];
+  const base = [4, 3, 3, 2, 2, 1, 0];
+  const rojo = '#e5484d';
+  const panal = (cambio) => {
+    let s = '<svg viewBox="0 0 150 120" aria-hidden="true">';
+    P.forEach((p, i) => {
+      const c = cambio(i) || {};
+      const x = 75 + p[0] * 30, y = 60 + p[1] * 30, r = 17;
+      const l = c.nivel !== undefined ? c.nivel : base[i];
+      const pts = [0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 180 * (60 * k - 30); return (x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1); }).join(' ');
+      const marca = c.marca && conMarca;
+      s += `<polygon points="${pts}" fill="${LEVEL_COLORS[l]}" fill-opacity="${c.apagada ? .35 : 1}" stroke="${marca ? rojo : '#14110c'}" stroke-width="${marca ? 3 : 1.2}"/>`;
+      s += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="${l >= 3 ? '#3a2c12' : '#d9cbb0'}" fill-opacity="${c.apagada ? .5 : 1}">${l}</text>`;
+      if (c.capullo) s += `<circle cx="${x + 8}" cy="${y - 9}" r="5" fill="#F79A1F" stroke="#14110c" stroke-width="1.5"/>`;
+    });
+    return s + '</svg>';
+  };
+  const fig = (tit, svg, pie) => `<figure><b>${tit}</b>${svg}${pie}</figure>`;
+  const M = conMarca ? ' y queda <b>marcada</b>' : '';
+  const X = {
+    varroa: [() => null, i => i === 0 ? { nivel: 1, marca: true } : null, 'tu celda más alta (4)', `baja a cera${M}`],
+    polilla: [() => null, i => i === 2 ? { capullo: true, marca: true } : null, 'una celda tuya', `recibe un <b>capullo</b>${conMarca ? ' y queda marcada' : ''}`],
+    seda: [i => i === 0 ? { capullo: true } : null, i => i === 0 ? { capullo: true } : { apagada: true }, 'el capullo', `las de al lado, <b>bloqueadas ${SEDA_TURNOS} turnos</b>`],
+    velutina: [() => null, i => i < 3 ? { nivel: 1, marca: true } : null, 'tu panal', `${VELUTINA_CELDAS.join('-')} celdas bajan a cera${conMarca ? ' y se marcan' : ''}`],
+  }[tipo];
+  if (!X) return '';
+  return fig('Antes', panal(X[0]), X[2]) + fig('Después', panal(X[1]), X[3]);
+}
+
 // `consulta` (v11.18): la abre el jugador tocando la plaga o la línea de la helada.
 // Entonces no es «nueva», no se apunta como vista y, si es una plaga, lleva flechas
 // para pasar entre las ya descubiertas en este modo. Una plaga que aún no ha salido
@@ -1043,7 +1106,11 @@ function abrirTarjeta(clave, tipo, { consulta = false } = {}) {
   document.getElementById('tarjeta-flechas').hidden = !consulta || vistas.length < 2;
   document.getElementById('tarjeta-ant').disabled = k <= 0;
   document.getElementById('tarjeta-sig').disabled = k < 0 || k >= vistas.length - 1;
-  document.getElementById('tarjeta-tabla').hidden = !t.tabla || aunNo;
+  const dib = document.getElementById('tarjeta-dibujo');
+  dib.innerHTML = t.dibujo && !aunNo ? dibujoPlaga(t.dibujo, !!CONFIG_MODO[S.modo].huellas) : '';
+  dib.hidden = !dib.innerHTML;
+  document.getElementById('tarjeta-tabla').hidden = true;     // plegada: se abre con «Ver cuánto baja»
+  document.getElementById('tarjeta-tabla-ver').hidden = !t.tabla || aunNo;
   if (t.tabla) {
     setText('tarjeta-tabla-tit', t.tabla);
     document.getElementById('tarjeta-casillas').innerHTML =
@@ -1089,7 +1156,7 @@ function trasElFallo(e) {
     const n = Math.min(HELADA_MUERDE[S.dificultad], S.heladas.length);
     return n > 1 ? `la helada rompe ${n} celdas` : 'la helada rompe 1 celda';
   }
-  if (!cfg.desastres) return 'el paso vuelve a 1';   // Panal libre (o helada que no muerde)
+  if (!cfg.desastres) return 'vuelves a unir 1';   // Panal libre (o helada que no muerde)
   const d = e.desastre;
   if (!d) return 'no cae nada';
   if (d.tipo === 'varroa') return `<b>Varroa</b>: ${DESASTRE_INFO.varroa.que}`;
@@ -1146,7 +1213,7 @@ function contar(eventos, cells) {
       avisar('abre', e.tiles);
     }
     if (e.type === 'fallback') {
-      fallo.push(`<b>Fallo</b> · paso ${e.paso} inalcanzable → ${trasElFallo(e)}`);
+      fallo.push(`<b>Fallaste</b>: te pedían ${e.paso} celdas juntas y no tenías → ${trasElFallo(e)}`);
       falloEn = S.turn; falloT0 = now; falloPaso = e.paso;
       // Los destellos del panal (v7) se quedan tal cual.
       if (e.eaten !== undefined) avisar('helada', S.heladas.slice(-HELADA_MUERDE[S.dificultad]));
@@ -1297,7 +1364,7 @@ function prepararPartida(estado, dur) {
   drag.cells = []; drag.desde = []; drag.trail = []; drag.deshaciendo = false; drag.fuera = false;
   abejas.length = 0; subidas.clear();
   logItems = ''; logItemsEn = -1; logFallo = ''; logFalloEn = -1;
-  falloEn = -1; plagaNueva = null; cascada = null;
+  falloEn = -1; plagaNueva = null; cascada = null; leyendaMarcas = false; leyendaMarcasAuto = false;
   setText('seed', `semilla ${codigoActual() || S.seed}`);
   const tutorial = enTutorial(), esPuzle = !!S.puzle && !tutorial;
   document.getElementById('partida').classList.toggle('es-puzle', esPuzle);
@@ -1737,11 +1804,11 @@ function pintarFinPuzle() {
     setText('fin-otra', sig ? 'Siguiente ›' : 'Capítulos');
   } else {
     const titulo = {
-      fallo: `Sin sitio para el paso ${r.paso}`, roja: 'Has cosechado una roja',
+      fallo: `Sin sitio para unir ${r.paso}`, roja: 'Has cosechado una roja',
       orden: 'La B antes que la A', limite: `Se acabaron los ${p.limite} turnos`,
     }[r.motivo];
     const porque = {
-      fallo: `Tu máx era ${r.meseta} y el siguiente paso pedía ${r.paso}.`,
+      fallo: `Tu máximo era ${r.meseta} y tocaba unir ${r.paso}.`,
       roja: 'Las rojas se pueden subir, pero no cosechar.',
       orden: 'Hay que cosechar la A primero, y no a la vez que la B.',
       limite: `Se puede en ${p.minimo}: prueba otro camino.`,
@@ -1898,10 +1965,10 @@ function guiaTutorial() {
 function explicacionFallo() {
   if (!S.gameOver || !S.puzle || !S.puzle.resultado) return null;
   const r = S.puzle.resultado;
-  if (!r.gana && r.motivo === 'fallo') return { grupo: grupoMeseta(S), etiqueta: `máx ${r.meseta} · paso ${r.paso}` };
+  if (!r.gana && r.motivo === 'fallo') return { grupo: grupoMeseta(S), etiqueta: `tu máximo ${r.meseta} · une ${r.paso}` };
   const n = nivelTutorial();
   if (r.gana && n && n.explicaMax && S.last.type === 'fallback')
-    return { grupo: grupoMeseta(S), etiqueta: `máx ${S.last.meseta} · paso ${S.last.paso}` };
+    return { grupo: grupoMeseta(S), etiqueta: `tu máximo ${S.last.meseta} · une ${S.last.paso}` };
   return null;
 }
 
@@ -1915,7 +1982,7 @@ function alSoltarTutorial({ cells, cancelada, valida }) {
   } else if (n.cancelar && !tut.cancelado) {
     tut.aviso = 'Primero prueba a sacarlo fuera.'; tut.avisoClase = 'mal';
   } else if (!valida && cells.length < S.step) {
-    tut.aviso = `El paso pide ${S.step} y soltaste con ${cells.length}. Prueba otra vez.`; tut.avisoClase = 'mal';
+    tut.aviso = `Hay que unir ${S.step} y soltaste con ${cells.length}. Prueba otra vez.`; tut.avisoClase = 'mal';
   }
 }
 
@@ -1948,7 +2015,7 @@ function pintarHudTutorial() {
     tut.aviso = '';
     if (drag.fuera) txt = 'Fuera del panal: si sueltas, no cuenta.';
     else if (drag.rechazo && drag.rechazo.motivo === 'nivel') { const h = S.height[drag.rechazo.tile]; txt = `Ésa es de otro nivel (${h}): no se mezclan.`; cls = 'mal'; }
-    else if (drag.rechazo && drag.rechazo.motivo === 'lleno') { txt = `Ya llevas ${c.length}: el paso no deja coger más.`; cls = 'mal'; }
+    else if (drag.rechazo && drag.rechazo.motivo === 'lleno') { txt = `Ya llevas ${c.length}: ya no puedes coger más.`; cls = 'mal'; }
     else if (c.length < S.step) txt = `Llevas ${c.length} de ${S.step}.`;
     else if (dragReady(S)) { const h = nivelCadena(S, c); txt = h === MAX_LEVEL ? `Suelta: cosechas ${c.length}.` : `Suelta: suben a ${NOMBRE_NIVEL[h + 1]} (${h + 1}).`; cls = 'bien'; }
   } else if (tut.aviso) { txt = tut.aviso; cls = tut.avisoClase; }
@@ -1984,8 +2051,8 @@ function pintarFinTutorial() {
     setText('fin-otra', 'Siguiente ›');
   } else {
     setText('fin-titulo', 'Fallo');
-    const extra = n.falloExtra || 'En una partida, fallar devuelve el paso a 1 y se sigue. Aquí, deshaz y prueba otro camino.';
-    rec.innerHTML = `El siguiente paso pedía <b>${r.paso}</b> y tu grupo más grande (en rojo) era de <b>${r.meseta}</b>.` +
+    const extra = n.falloExtra || 'En una partida, fallar te devuelve a unir 1 y se sigue. Aquí, deshaz y prueba otro camino.';
+    rec.innerHTML = `Te pedían unir <b>${r.paso}</b> celdas juntas y tu máximo (en rojo) era de <b>${r.meseta}</b>.` +
       `<span class="extra">${textoTut(extra)}</span>`;
     setText('fin-menu', '↻ Reiniciar');
     setText('fin-otra', '↶ Deshacer');
@@ -3123,6 +3190,14 @@ window.addEventListener('DOMContentLoaded', () => {
   // Las tarjetas de primera vez (v11.15): «Entendido» o tocar fuera cierran; «Ver
   // todas las plagas» abre la pestaña Plagas de la hoja del modo.
   document.getElementById('tarjeta-ok').addEventListener('click', cerrarTarjeta);
+  document.getElementById('tarjeta-tabla-ver').addEventListener('click', () => {
+    document.getElementById('tarjeta-tabla-ver').hidden = true;
+    document.getElementById('tarjeta-tabla').hidden = false;
+  });
+  // La leyenda de las celdas marcadas (v11.35): sale sola la primera vez que hay una
+  // marca; la «?» de Huellas la vuelve a abrir.
+  document.getElementById('huellas-ayuda').addEventListener('click', () => { leyendaMarcas = !leyendaMarcas; });
+  document.getElementById('leyenda-marcas-x').addEventListener('click', () => { leyendaMarcas = false; marcarTarjeta('leyenda.marcas'); });
   document.getElementById('tarjeta-fondo').addEventListener('click', cerrarTarjeta);
   document.getElementById('tarjeta-ant').addEventListener('click', () => pasarTarjeta(-1));
   document.getElementById('tarjeta-sig').addEventListener('click', () => pasarTarjeta(1));

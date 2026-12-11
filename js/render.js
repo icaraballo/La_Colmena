@@ -384,6 +384,17 @@ function draw(ctx, s, ui, now) {
   // grupo más grande (grupoMeseta, del motor) con borde rojo, todo lo demás apagado
   // y encima «máx 3 · paso 4». Sólo al terminar: mientras se juega sería una pista.
   // (Las apagadas ya se han pintado así en el bucle de arriba.)
+  // Nivel 7 del tutorial (v11.35): mientras se juega, el grupo más grande (el máx) lleva
+  // un borde rosa suave, para verlo antes de que falle. Al acabar, lo sustituye el rojo.
+  if (ui.grupoVivo && !ui.explica) {
+    ctx.save(); ctx.lineJoin = 'round';
+    for (const i of ui.grupoVivo) {
+      hexPath(ctx, layout.cx[i], topY(s, i), R * 0.86);
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = R * 0.15; ctx.stroke();
+      ctx.strokeStyle = '#F28FB1'; ctx.lineWidth = R * 0.08; ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (ui.explica) {
     const grupo = grupoMax;
     ctx.save();
