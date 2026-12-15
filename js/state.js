@@ -860,7 +860,7 @@ function crearPuzle(nivel, { guiada = false } = {}) {
   return s;
 }
 
-// El seguimiento, igual para los nueve tipos:
+// El seguimiento, igual para los diez tipos:
 //   cos (cosechas), tot (celdas cosechadas), maxCos (la mayor cosecha),
 //   maxPaso (el arrastre más largo), pend (marcadas que faltan por cosechar).
 const PUZLE_CON_MARCADAS = ['marcadas', 'combinado', 'rojas', 'orden'];
@@ -887,6 +887,7 @@ function cumplidoPuzle(g, height, o) {
     case 'grande':    return g.maxCos >= o.n;
     case 'escalera':  return g.maxPaso >= o.n;
     case 'panal':     return o.celdas.every(i => height[i] === o.nivel);
+    case 'aplanar':   return o.vivas.every(i => height[i] === o.nivel);
   }
   throw new Error(`objetivo desconocido: ${o.tipo}`);
 }
@@ -930,7 +931,7 @@ function objetivoPuzle(s) {
     tipo: o.tipo, frase: OBJETIVO_INFO[o.tipo].frase(o),
     marcadas: o.celdas ? o.celdas.slice() : [], rojas: o.rojas ? o.rojas.slice() : [],
     letras: o.tipo === 'orden' ? { [o.celdas[0]]: 'A', [o.celdas[1]]: 'B' } : {},
-    nivel: o.tipo === 'panal' ? o.nivel : null,
+    nivel: o.tipo === 'panal' || o.tipo === 'aplanar' ? o.nivel : null,
   };
 }
 // El dato de progreso: { etiqueta, valor, de } (y en combinado, si la marcada ya está).
@@ -944,6 +945,7 @@ function progresoPuzle(s) {
     case 'grande':    return { etiqueta, valor: g.maxCos, de: o.n };
     case 'escalera':  return { etiqueta, valor: g.maxPaso, de: o.n };
     case 'panal':     return { etiqueta, valor: o.celdas.filter(i => s.height[i] === o.nivel).length, de: o.celdas.length };
+    case 'aplanar':   return { etiqueta, valor: o.vivas.filter(i => s.height[i] === o.nivel).length, de: o.vivas.length };
   }
 }
 

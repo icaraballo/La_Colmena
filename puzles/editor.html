@@ -211,7 +211,7 @@ textarea { width: 100%; min-height: 64px; background: var(--fondo); color: var(-
           <button data-entra="si">Sí</button><button data-entra="quizas">Quizás</button><button data-entra="no">No</button></div>
         <div class="fila" id="fila-capitulo" hidden><span class="q">¿En qué capítulo?</span>
           <button data-cap="0">0 · Tutorial</button><button data-cap="1">1</button><button data-cap="2">2</button>
-          <button data-cap="3">3</button><button data-cap="4">4</button><button data-cap="5">5</button></div>
+          <button data-cap="3">3</button><button data-cap="4">4</button><button data-cap="5">5</button><button data-cap="6">6</button></div>
         <textarea id="nota" placeholder="Opcional: qué te ha gustado, qué cambiarías, dónde te has atascado"></textarea>
         <div class="fila"><button class="primario" id="bguardar">Guardar opinión</button><span id="guardado"></span></div>
         <div id="evaluador" hidden></div>
@@ -244,7 +244,7 @@ const $ = id => document.getElementById(id);
 const TIPO_NOMBRE = Object.fromEntries(TIPOS.map(t => [t, OBJETIVO_INFO[t].nombre]));
 const DIF_TXT = { facil: 'fácil', medio: 'medio', dificil: 'difícil' };
 const ENTRA_TXT = { si: 'sí', quizas: 'quizás', no: 'no' };
-const CAPITULOS = [0, 1, 2, 3, 4, 5];
+const CAPITULOS = [0, 1, 2, 3, 4, 5, 6];
 
 // ---------------------------------------------------------------------------
 // Lo guardado: las valoraciones y el orden de cada capítulo, en este navegador.

@@ -44,6 +44,7 @@ function transformar(nivel, p) {
   const o = nivel.objetivo, ob = { ...o };
   if (o.celdas) ob.celdas = o.tipo === 'orden' ? m(o.celdas) : orden(o.celdas);   // en orden, A y B no se reordenan
   if (o.rojas) ob.rojas = orden(o.rojas);
+  if (o.vivas) ob.vivas = orden(o.vivas);
   return { tablero: nivel.tablero, rotas: orden(nivel.rotas), height, paso: nivel.paso, objetivo: ob };
 }
 

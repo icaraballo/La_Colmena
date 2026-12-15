@@ -196,6 +196,7 @@ function falta(k) {
   let d = 1 - Math.min(1, p.valor / p.de);
   const pend = k.puzle.seg.pend;
   if (pend.length) d += 0.5 * pend.reduce((a, i) => a + T.MAX_LEVEL - k.height[i], 0) / (o.celdas.length * (T.MAX_LEVEL + 1));
+  if (o.tipo === 'aplanar') d += 0.5 * o.vivas.reduce((a, i) => a + Math.abs(o.nivel - k.height[i]), 0) / (o.vivas.length * T.MAX_LEVEL);
   if (o.tipo === 'panal') d += 0.5 * o.celdas.reduce((a, i) => a + Math.abs(o.nivel - k.height[i]), 0) / (o.celdas.length * T.MAX_LEVEL);
   if (o.tipo === 'grande' || o.tipo === 'escalera') d += 0.5 * Math.max(0, o.n - k.step) / o.n;
   return d;

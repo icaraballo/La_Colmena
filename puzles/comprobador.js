@@ -28,6 +28,7 @@ function partidaAparte(nivel) {
       case 'grande':    return maxCos >= o.n;
       case 'escalera':  return maxPaso >= o.n;
       case 'panal':     return o.celdas.every(i => s.height[i] === o.nivel);
+      case 'aplanar':   return o.vivas.every(i => s.height[i] === o.nivel);
       default: throw new Error(`objetivo desconocido: ${o.tipo}`);
     }
   }

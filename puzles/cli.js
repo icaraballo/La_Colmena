@@ -6,7 +6,7 @@
 //   npm run puzles -- comprobar [lote]     rejuega todas las soluciones
 //   npm run puzles -- evaluar   [lote]     (re)calcula las notas
 //   npm run puzles -- resumen   [lote]     tabla por tipo, nota, mínimo y forma
-//   npm run puzles -- meter     <seleccion.json> [--capitulo N]   → js/puzles.js
+//   npm run puzles -- meter     <seleccion.json> [--capitulo N] [--anadir]   → js/puzles.js
 //   npm run puzles -- verificar                comprueba js/puzles.js y js/tutorial.js con el motor actual
 //   npm run puzles -- repescar  [agotadas] [--segundos 60] [--hilos N]
 //                               repite con más paciencia lo que el resolutor no terminó
@@ -88,7 +88,7 @@ function leerArgs(args) {
     const a = args[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (['uno', 'sin-nota'].includes(k)) o[k] = true;
+    if (['uno', 'sin-nota', 'anadir'].includes(k)) o[k] = true;
     else if (i + 1 < args.length) o[k] = args[++i];
     else throw new Error(`falta el valor de --${k}`);
   }
@@ -360,7 +360,7 @@ const PUZLES_JS = path.join(__dirname, '..', 'js', 'puzles.js');
 // Los tipos que presenta cada capítulo (LC-DESIGN §23; provisional, se ajusta
 // jugando). La pantalla de capítulos los dice («+ celdas en total y cosecha grande»).
 const NUEVOS_CAPITULO = { 0: [], 1: ['marcadas', 'cosechas'], 2: ['total', 'grande'], 3: ['escalera', 'panal'],
-  4: ['combinado', 'rojas'], 5: ['orden'] };
+  4: ['combinado', 'rojas'], 5: ['orden'], 6: ['aplanar'] };
 
 function leerPuzlesJs() {
   if (!fs.existsSync(PUZLES_JS)) return { CAPITULOS: [], PUZLES: [] };
@@ -399,11 +399,21 @@ async function meter(a) {
   let caps = sel.capitulos;
   if (a.capitulo !== undefined) caps = caps.filter(c => c.capitulo === Number(a.capitulo));
   if (!caps.length) throw new Error('la selección no trae ese capítulo');
+  // --anadir: los niveles de la selección se AÑADEN al final de su capítulo, sin
+  // tocar los que ya están (mismos ids, así que las estrellas guardadas siguen
+  // valiendo). Sin ella, el capítulo se sustituye entero.
+  const anadir = !!a.anadir;
+  const previos = anadir ? leerPuzlesJs() : { PUZLES: [] };
+  const yaEstan = new Set(previos.PUZLES.map(p => `${p.origen && p.origen.lote}/${p.origen && p.origen.id}`));
+  const fin = {};
+  for (const c of caps) fin[c.capitulo] = Math.max(0, ...previos.PUZLES.filter(p => p.capitulo === c.capitulo).map(p => p.orden));
 
   // No se fía del lote: cada puzle se vuelve a comprobar, a jugar con el juego y a resolver.
   const nuevos = [];
   let mal = 0;
-  for (const c of caps) for (const p of c.puzles) {
+  for (const c of caps) for (const p0 of c.puzles) {
+    if (anadir && yaEstan.has(`${p0.lote}/${p0.id}`)) { console.log(`  ${p0.id}: ya está en js/puzles.js, se salta`); continue; }
+    const p = anadir ? { ...p0, orden: ++fin[c.capitulo] } : p0;
     const nivel = { tablero: p.nivel.tablero, rotas: p.nivel.rotas, height: p.nivel.height, paso: p.nivel.paso, objetivo: p.nivel.objetivo };
     const id = `C${c.capitulo}-${String(p.orden).padStart(2, '0')}`;
     const juego = { id, ...nivel, minimo: p.minimo, solucion: p.solucion };
@@ -420,7 +430,7 @@ async function meter(a) {
   // Los capítulos de la selección se sustituyen enteros; los demás se quedan.
   const antes = leerPuzlesJs();
   const tocados = new Set(caps.map(c => c.capitulo));
-  const PUZLES = [...antes.PUZLES.filter(p => !tocados.has(p.capitulo)), ...nuevos]
+  const PUZLES = [...antes.PUZLES.filter(p => anadir || !tocados.has(p.capitulo)), ...nuevos]
     .sort((x, y) => x.capitulo - y.capitulo || x.orden - y.orden);
   const ns = [...new Set(PUZLES.map(p => p.capitulo))].sort((x, y) => x - y);
   const CAPITULOS = ns.map(n => ({ n, nuevos: NUEVOS_CAPITULO[n] || [] }));

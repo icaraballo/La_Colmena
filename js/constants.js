@@ -208,6 +208,10 @@ const OBJETIVO_INFO = {
                explica: 'Cosecha las marcadas sin cosechar ninguna roja.' },
   orden:     { nombre: 'En orden',              frase: () => 'Cosecha la A y después la B (no a la vez)', progreso: 'A y B',
                explica: 'Cosecha la A antes que la B.' },
+  // v11.36: el panal entero al mismo nivel. `vivas` son todas las celdas que no
+  // son hueco (la máquina las rellena desde `rotas`); no se marcan en pantalla.
+  aplanar:   { nombre: 'Aplanar el panal',      frase: o => `Deja todo el panal en ${NOMBRE_NIVEL[o.nivel]} a la vez`, progreso: 'Celdas',
+               explica: 'Deja todo el panal en un mismo nivel, a la vez.' },
 };
 
 // ---------------------------------------------------------------------------

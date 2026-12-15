@@ -1198,7 +1198,18 @@ eq(T.bonusMultiplier(24), 14, 'bonus del tablero entero');
   eq(o.frase, T.OBJETIVO_INFO.orden.frase({}), 'objetivoPuzle: la frase de OBJETIVO_INFO');
   const pr = T.progresoPuzle(jugar(trozo([5, 6, 0], [5, 0, 5], 1, { tipo: 'marcadas', celdas: [5, 0] }, 2), [[5]]));
   eq(`${pr.valor}/${pr.de}`, '1/2', 'progresoPuzle: una de dos marcadas');
-  ok(Object.keys(T.OBJETIVO_INFO).length === 9, 'OBJETIVO_INFO tiene los nueve tipos');
+  // Aplanar (v11.36): todo el panal en el mismo nivel; el hueco no cuenta y no se marca nada.
+  {
+    const nivelAp = trozo([5, 6, 0], [1, 2, 2], 1, { tipo: 'aplanar', nivel: 2, vivas: [5, 6, 0] }, 1);
+    const sa = jugar(nivelAp, [[5]]);
+    ok(sa.puzle.resultado && sa.puzle.resultado.gana, 'aplanar: gana al dejar todas las vivas en el nivel (los huecos no cuentan)');
+    const oa = T.objetivoPuzle(T.crearPuzle(nivelAp));
+    eq(oa.marcadas.length, 0, 'aplanar: no marca ninguna celda');
+    eq(oa.frase, 'Deja todo el panal en huevo a la vez', 'aplanar: la frase dice el nivel');
+    const pa = T.progresoPuzle(T.crearPuzle(nivelAp));
+    eq(`${pa.valor}/${pa.de}`, '2/3', 'progresoPuzle: dos de tres celdas ya en el nivel');
+  }
+  ok(Object.keys(T.OBJETIVO_INFO).length === 10, 'OBJETIVO_INFO tiene los diez tipos');
   // La línea «Nuevo · …» de los capítulos (v11.1): una frase por tipo, sin números.
   for (const [t, info] of Object.entries(T.OBJETIVO_INFO))
     ok(typeof info.explica === 'string' && info.explica.endsWith('.') && !/\d/.test(info.explica), `OBJETIVO_INFO.${t} tiene su explica`);

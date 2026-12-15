@@ -135,7 +135,7 @@ seccion('Las formas y las simetrías');
 }
 
 // ---------------------------------------------------------------------------
-seccion('Los nueve tipos, en niveles hechos a mano');
+seccion('Los diez tipos, en niveles hechos a mano');
 // ---------------------------------------------------------------------------
 // Un trozo de 7 celdas del panal de 24: la 5 y sus vecinas (0, 1, 4, 6, 10, 11). Para
 // cada tipo, un nivel con su mínimo, que se comprueba de tres maneras: el
@@ -175,6 +175,8 @@ const CASOS = [
   // Una sola solución: 5 · 4,5 · 4,10,5 (la 6, roja, no se puede cosechar).
   ['rojas',     [2, 0, 4, 3, 4, 5, 0], 1, { tipo: 'rojas', celdas: [5], rojas: [6] }, 3],
   ['orden',     [5, 4, 3, 4, 5, 4, 4], 1, { tipo: 'orden', celdas: [0, 11] }, 3],
+  // Todo el panal en larva (3): hay que subir las tres de nivel 2 (0, 4 y 6) sin romper el resto.
+  ['aplanar',   [2, 3, 2, 3, 2, 3, 3], 1, { tipo: 'aplanar', nivel: 3, vivas: VIVAS }, 2],
 ];
 for (const [tipo, niveles, paso, objetivo, minimo] of CASOS) {
   const nivel = enTrozo(niveles, paso, objetivo);
@@ -273,7 +275,7 @@ seccion('objetivos.js como script clásico, con el motor alrededor');
   const ctx = {};
   vm.runInNewContext(motor + '\n' + src + `
     this.O = crearObjetivos({ MAX_LEVEL, OBJETIVO_INFO, seguimientoPuzle, avanzarPuzle, cumplidoPuzle, rompePuzle });`, ctx);
-  eq(ctx.O && ctx.O.NOMBRES.length, 9, 'sin module, crearObjetivos queda declarada y da los nueve tipos');
+  eq(ctx.O && ctx.O.NOMBRES.length, 10, 'sin module, crearObjetivos queda declarada y da los diez tipos');
   eq(ctx.O.TIPOS.rojas.frase({ celdas: [3], rojas: [4] }), 'Cosecha la celda marcada sin cosechar ninguna roja', 'y las frases salen de OBJETIVO_INFO');
 }
 

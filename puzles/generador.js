@@ -27,11 +27,48 @@ const REPARTOS = {
 const repartosDe = tipo => ['escalera', 'panal'].includes(tipo) ? Object.keys(REPARTOS) : ['mezcla', 'alto', 'escalonado'];
 const PASOS = [1, 1, 1, 2, 2, 3];
 
+// Aplanar (v11.36): el panal entero al mismo nivel. Al azar casi nunca se puede (las
+// cadenas miden paso, paso+1, paso+2… y las celdas que suben tienen que cuadrar con
+// ellas), así que se fabrica HACIA ATRÁS: se parte de un panal plano en el nivel
+// objetivo y se deshacen L jugadas, de la última a la primera: una cadena conexa de
+// celdas al mismo nivel (≥ 1) que baja un nivel. Rejugada hacia delante es una
+// partida de L turnos que acaba plana. No hay partida guía: el resolutor da el mínimo
+// de verdad (puede ser menor que L), y si no llega, se descarta.
+const NIVELES_APLANAR = [1, 2, 3, 3, 4];
+function aplanarAtras(base, nivel, L, a) {
+  const s = estadoPuzle(base);
+  const n = s.height.length;
+  const vivas = [...Array(n).keys()].filter(i => M.existe(s, i));
+  const h = Array(n).fill(0);
+  for (const i of vivas) h[i] = nivel;
+  for (let k = L - 1; k >= 0; k--) {
+    const largo = base.paso + k;
+    let cadena = null;
+    for (let t = 0; t < 40 && !cadena; t++) {
+      const sal = a.elegir(vivas);
+      if (h[sal] < 1) continue;
+      const c = [sal];
+      const dentro = new Set(c);
+      while (c.length < largo) {
+        const bordes = c.flatMap(u => M.vecinas(s, u).filter(v => M.existe(s, v) && !dentro.has(v) && h[v] === h[sal]));
+        if (!bordes.length) break;
+        const v = a.elegir(bordes);
+        c.push(v); dentro.add(v);
+      }
+      if (c.length === largo) cadena = c;
+    }
+    if (!cadena) return null;
+    for (const i of cadena) h[i]--;
+  }
+  return { height: h, vivas };
+}
+
 // Qué partida guía necesita cada tipo.
 const GUIA_DE = {
   marcadas: {}, combinado: {}, total: {}, grande: {}, rojas: {},
   cosechas: { cosechasMin: 2 }, orden: { cosechasMin: 2 },
   escalera: { terminaCosechando: false }, panal: { terminaCosechando: false },
+  aplanar: null,                // sin partida guía: el resolutor es la prueba (ver intento)
 };
 
 const OPCIONES = {
@@ -116,18 +153,32 @@ function intento(semilla, opciones = {}) {
 
   const tipo = a.elegir(op.tipos);
   const forma = elegirForma(a, op.forma);
-  const reparto = a.elegir(repartosDe(tipo));
+  const aplanar = tipo === 'aplanar';
+  const nivelAplanar = aplanar ? a.elegir(NIVELES_APLANAR) : null;
+  const reparto = aplanar ? `aplanar ${nivelAplanar}` : a.elegir(repartosDe(tipo));
   const paso = a.elegir(PASOS);
   const L = tmin + a.int(tmax - tmin + 1);
   const n = M.TABLEROS[forma.tablero].n;
-  const height = Array.from({ length: n }, () => a.elegir(REPARTOS[reparto]));
+  let height = Array.from({ length: n }, () => a.elegir(aplanar ? [0] : REPARTOS[reparto]));
   for (const i of forma.rotas) height[i] = M.AGUA;
-  const base = { tablero: forma.tablero, rotas: forma.rotas, height, paso };
+  let base = { tablero: forma.tablero, rotas: forma.rotas, height, paso };
+  let vivasAplanar = null;
+  if (aplanar) {
+    const atras = aplanarAtras(base, nivelAplanar, L, a);
+    if (!atras) return { descarte: 'aplanar: no se pudo deshacer' };
+    height = atras.height; vivasAplanar = atras.vivas;
+    base = { ...base, height };
+  }
 
-  const g = partidaGuia(base, { L, ...GUIA_DE[tipo] }, a, op.guia);
-  if (!g.historia) return { descarte: 'la partida guía no llega' };
-  const objetivo = objetivoDe(tipo, g, height, paso, a);
-  if (!objetivo) return { descarte: `la partida guía no sirve para ${tipo}` };
+  let g = null, objetivo;
+  if (aplanar) {
+    objetivo = { tipo, nivel: nivelAplanar, vivas: vivasAplanar };
+  } else {
+    g = partidaGuia(base, { L, ...GUIA_DE[tipo] }, a, op.guia);
+    if (!g.historia) return { descarte: 'la partida guía no llega' };
+    objetivo = objetivoDe(tipo, g, height, paso, a);
+    if (!objetivo) return { descarte: `la partida guía no sirve para ${tipo}` };
+  }
 
   // Rojas (§5.55): se resuelve SIN rojas y se prohíbe una celda que esa solución
   // corta cosecha y la guía no. Se repite, hasta 3 rojas, mientras el mínimo no
@@ -163,6 +214,7 @@ function intento(semilla, opciones = {}) {
   const nivel = { ...base, objetivo };
   const r = resolver(nivel);
   if (r.agotado) return { descarte: `el resolutor no termina (${r.motivo})` };
+  if (!r.resuelto && aplanar) return { descarte: 'aplanar: sin solución' };
   if (!r.resuelto) throw new Error(`la partida guía lo resolvió y el resolutor no: ${JSON.stringify(nivel)}`);
   if (r.minimo < tmin) return { descarte: 'demasiado corto' };
 

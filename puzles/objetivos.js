@@ -1,4 +1,4 @@
-// La máquina de puzles (T-46) · los nueve tipos de objetivo (LC-DESIGN §23).
+// La máquina de puzles (T-46) · los diez tipos de objetivo (LC-DESIGN §23).
 //
 // Desde la v11 las REGLAS de los objetivos están en el motor (state.js §17:
 // seguimientoPuzle, avanzarPuzle, cumplidoPuzle, rompePuzle) y las frases en
@@ -56,6 +56,7 @@ function crearObjetivos(M) {
                  clave: (e, o) => e.maxCos >= o.n ? '1' : '0' },
     escalera:  { poda: (e, o, q) => e.maxPaso < o.n && e.step + q - 1 < o.n, clave: () => '' },
     panal:     { poda: (e, o, q) => o.celdas.some(i => hastaNivel(e.h[i], o.nivel) > q), clave: () => '' },
+    aplanar:   { poda: (e, o, q) => o.vivas.some(i => hastaNivel(e.h[i], o.nivel) > q), clave: () => '' },
     rojas:     { poda: (e, o, q) => pendPoda(e, q), clave: e => e.pend.join(',') },
     orden:     { poda: (e, o, q) => pendPoda(e, q), clave: e => e.pend.join(',') },
   };
