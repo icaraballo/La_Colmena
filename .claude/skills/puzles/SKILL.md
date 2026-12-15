@@ -37,7 +37,7 @@ npm run puzles -- generar   [--tipo marcadas,rojas] [--forma "cuello 15"|huecos]
 npm run puzles -- resumen   [lote]          tabla por tipo × nota, por mínimo y por forma
 npm run puzles -- comprobar [lote]          rejuega todas las soluciones (tiene que salir todo bien)
 npm run puzles -- repescar  [agotadas] [--segundos 60]   la segunda pasada (abajo)
-npm run puzles -- meter     <seleccion.json> [--capitulo N]   → js/puzles.js
+npm run puzles -- meter     <seleccion.json> [--capitulo N] [--anadir]   → js/puzles.js
 npm run puzles -- verificar                 comprueba js/puzles.js con el motor actual
 npm run bot 200 1 puzzle <lote | C4 | C4-03 | todos> todos   los cinco bots juegan esos niveles
 npm test                                    el juego (incluye que cada nivel se gana con su solución)
@@ -79,7 +79,7 @@ npm run test:puzles                         la máquina
 Se juega con las reglas normales; cumplir el objetivo gana (★★★ en el mínimo, ★★ con uno más,
 ★ con dos); fallar (el paso no cabe), romper una regla o pasarse de mínimo + 2 turnos pierde.
 
-**Los nueve tipos** (`--tipo`), con la frase que ve el jugador:
+**Los diez tipos** (`--tipo`), con la frase que ve el jugador:
 
 | Tipo | Frase (ejemplo) | Ojo |
 |---|---|---|
@@ -92,6 +92,7 @@ Se juega con las reglas normales; cumplir el objetivo gana (★★★ en el mín
 | `combinado` | Cosecha 6 celdas, incluida la marcada | |
 | `rojas` | Cosecha la marcada sin cosechar ninguna roja | **el más caro** (3-4 % de los intentos): pídelas con `--tipo rojas` o `--por-tipo`; las más duras para los bots |
 | `orden` | Cosecha la A y después la B (no a la vez) | casi siempre «difícil» o «muy difícil» |
+| `aplanar` | Deja todo el panal en larva a la vez | **el más duro para los bots**; se fabrica hacia atrás desde un panal plano (sin partida guía); sin marcas en pantalla |
 
 **Las formas** (`--forma`): `anillo fino 14`, `cuello 15`, `hexágono 19`, `anillo 20`,
 `panal 24 con huecos`, `hexágono 19 con huecos`, o `huecos` (cualquiera de las dos con huecos).
@@ -104,8 +105,10 @@ para pedir (`--nota`), pero **para decir qué es fácil o difícil, manda lo que
 (para no influirle): cuando le cuentes qué hay, no le digas la nota de cada candidato concreto;
 sí puedes darle el reparto (cuántos de cada nota) y los que destacan por los bots.
 
-**Los capítulos.** `js/puzles.js` tiene ahora los capítulos 1 a 5, con 15 niveles cada uno
-(nada obliga a 15: un capítulo puede tener los que elija Iñigo). Cada uno trae sus tipos nuevos
+**Los capítulos.** `js/puzles.js` tiene los capítulos 1 a 6, con **25 niveles cada uno** desde la
+v11.36 (nada obliga a 25: un capítulo puede tener los que elija Iñigo). Los 15 primeros de cada
+capítulo son los de siempre y **abren el siguiente** (`PUZZLE_NUCLEO`); los demás son extra. Para
+**añadir** niveles sin tocar los que ya están (hay gente jugando), `meter <seleccion.json> --anadir`. Cada uno trae sus tipos nuevos
 y **algunos de repaso** de los anteriores:
 
 | Capítulo | Tipos nuevos | |
@@ -115,13 +118,14 @@ y **algunos de repaso** de los anteriores:
 | 2 | total, grande | 6 + 6, y de repaso 2 marcadas, 1 cosechas |
 | 3 | escalera, panal | 6 + 6, y de repaso 2 total, 1 grande |
 | 4 | combinado, rojas | 6 + 6, y de repaso 2 escalera, 1 panal |
-| 5 | orden | 6 orden y los demás mezclados |
+| 5 | orden | 6 orden y los demás mezclados (con los nuevos: 14 orden + 11 repaso) |
+| 6 | aplanar | 15 aplanar y 10 de repaso de los demás |
 
 (Esto cambia si Iñigo rehace un capítulo: compruébalo en `js/puzles.js`.)
 
 Dentro de un capítulo, una curva: empieza corto y fácil, sube, mete alguno corto para respirar y
-deja los largos y difíciles al final. **El editor sólo deja colocar en los capítulos 0 a 5**: un
-capítulo 6 o más necesita antes cambiar el editor (avísalo; no lo cambies sin que lo pida).
+deja los largos y difíciles al final. **El editor sólo deja colocar en los capítulos 0 a 6**: un
+capítulo 7 o más necesita antes cambiar el editor (avísalo; no lo cambies sin que lo pida).
 **`meter` sustituye el capítulo entero** que trae la selección: si Iñigo rehace el capítulo 3,
 los 15 de antes se van, **también los de repaso**. Al rehacer un capítulo, si no ha dicho nada del
 repaso, genera también unos pocos candidatos de repaso (los tipos de los capítulos anteriores) y
