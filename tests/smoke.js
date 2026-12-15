@@ -1229,6 +1229,20 @@ eq(T.bonusMultiplier(24), 14, 'bonus del tablero entero');
   for (let k = 1; k <= 8; k++) mejores[`C1-${k}`] = { estrellas: 2 };
   ab = T.abiertosPuzzle(caps, pz, mejores);
   ok(ab.capitulos[2].abierto && ab.niveles['C2-1'] === 'abierto', `resolver el ${T.PUZZLE_ABRE_CAPITULO * 100} % del capítulo abre el siguiente`);
+
+  // v11.36: con 25 niveles por capítulo, el listón sigue siendo el de los 15 primeros: quien
+  // ya había abierto el capítulo siguiente con 12 de 15 no lo ve cerrado por los niveles nuevos.
+  const pz25 = [];
+  for (const c of [1, 2]) for (let k = 1; k <= 25; k++) pz25.push({ id: `C${c}-${k}`, capitulo: c, orden: k });
+  const doce = {};
+  for (let k = 1; k <= 12; k++) doce[`C1-${k}`] = { estrellas: 2 };
+  ab = T.abiertosPuzzle(caps, pz25, doce);
+  ok(ab.capitulos[2].abierto, '25 niveles: 12 de los 15 primeros siguen abriendo el siguiente capítulo');
+  eq(ab.capitulos[1].necesita, 12, '…y se necesitan 12, no 20');
+  const extras = {};
+  for (let k = 11; k <= 22; k++) extras[`C1-${k}`] = { estrellas: 2 };
+  ab = T.abiertosPuzzle(caps, pz25, extras);
+  ok(!ab.capitulos[2].abierto, 'resolver niveles extra (del 16 en adelante) no abre el siguiente si faltan del núcleo');
 }
 
 // --- el progreso de Puzzle se guarda y se valida (v11) ----------------------------------------

@@ -1619,7 +1619,7 @@ function pintarCapitulos() {
     if (!info.abierto) {
       html += `<div class="pz-cap cerrado"><h3>Capítulo ${c.n} <b>🔒</b></h3>` +
         (c.nuevos.length ? '<p>Objetivos nuevos.</p>' : '') +
-        `<p>Para abrirlo: ${anterior.info.necesita} niveles del capítulo ${anterior.n} · llevas ${anterior.info.resueltos}</p></div>`;
+        `<p>Para abrirlo: ${anterior.info.necesita} niveles ${anterior.info.total > anterior.info.nucleo ? `de los ${anterior.info.nucleo} primeros ` : ''}del capítulo ${anterior.n} · llevas ${anterior.info.resueltosNucleo}</p></div>`;
     } else {
       // En el primer capítulo todo es nuevo: las líneas van sin la marca.
       const lineas = c.n === 0 ? '<p>Tutorial</p>'

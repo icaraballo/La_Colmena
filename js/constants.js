@@ -182,6 +182,11 @@ const PUZZLE_GUIADA_ESTRELLAS = 1;
 // capítulo siguiente se abre al resolver esta parte del anterior.
 const PUZZLE_ABIERTOS = 2;
 const PUZZLE_ABRE_CAPITULO = 0.8;
+// Los niveles que cuentan para abrir el capítulo siguiente: los PUZZLE_NUCLEO
+// primeros de cada capítulo. Los que se añadan después (v11.36: de 15 a 25 por
+// capítulo) son extra: no cierran un capítulo que quien jugaba ya había abierto
+// con la regla de antes (80 % de 15 = 12 niveles).
+const PUZZLE_NUCLEO = 15;
 
 // Los nueve tipos de objetivo: el nombre, la frase que lee el jugador, lo que
 // enseña el dato de progreso y, desde la v11.1, `explica`: la línea «Nuevo · …»

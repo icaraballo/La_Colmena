@@ -952,7 +952,7 @@ function progresoPuzle(s) {
 // Qué está abierto (01-10, opción b). `capitulos` y `puzles` como en js/puzles.js;
 // `mejores` = { id: { estrellas, turnos } } de los niveles resueltos.
 //   - el primer capítulo está abierto; los demás, al resolver
-//     PUZZLE_ABRE_CAPITULO de los del anterior;
+//     PUZZLE_ABRE_CAPITULO de los PUZZLE_NUCLEO primeros del anterior;
 //   - en un capítulo abierto, los resueltos y los PUZZLE_ABIERTOS primeros sin
 //     resolver.
 // Devuelve { capitulos: { n: { abierto, resueltos, total, estrellas, faltan } },
@@ -963,7 +963,10 @@ function abiertosPuzzle(capitulos, puzles, mejores) {
   for (const c of capitulos.slice().sort((a, b) => a.n - b.n)) {
     const suyos = puzles.filter(p => p.capitulo === c.n).sort((a, b) => a.orden - b.orden);
     const resueltos = suyos.filter(p => mejores[p.id]).length;
-    const necesita = Math.ceil(PUZZLE_ABRE_CAPITULO * suyos.length);
+    // Abrir el siguiente sólo cuenta los PUZZLE_NUCLEO primeros (los demás son extra).
+    const nucleo = suyos.slice(0, PUZZLE_NUCLEO);
+    const resueltosNucleo = nucleo.filter(p => mejores[p.id]).length;
+    const necesita = Math.ceil(PUZZLE_ABRE_CAPITULO * nucleo.length);
     const abierto = anteriorBien;
     let sinResolver = 0;
     for (const p of suyos) {
@@ -975,10 +978,10 @@ function abiertosPuzzle(capitulos, puzles, mejores) {
       } else out.niveles[p.id] = 'cerrado';
     }
     out.capitulos[c.n] = {
-      abierto, resueltos, total: suyos.length, necesita,
+      abierto, resueltos, total: suyos.length, necesita, nucleo: nucleo.length, resueltosNucleo,
       estrellas: suyos.reduce((n, p) => n + (mejores[p.id] ? mejores[p.id].estrellas : 0), 0),
     };
-    anteriorBien = abierto && resueltos >= necesita;
+    anteriorBien = abierto && resueltosNucleo >= necesita;
   }
   return out;
 }
