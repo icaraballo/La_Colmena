@@ -88,7 +88,7 @@ function leerArgs(args) {
     const a = args[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (['uno', 'sin-nota', 'anadir'].includes(k)) o[k] = true;
+    if (['uno', 'sin-nota', 'anadir', 'cerradas', 'rampas'].includes(k)) o[k] = true;
     else if (i + 1 < args.length) o[k] = args[++i];
     else throw new Error(`falta el valor de --${k}`);
   }
@@ -134,6 +134,8 @@ async function generar(a) {
     op.turnos = [+m[1], +m[2]];
   }
   if (a['sin-nota']) op.evaluar = false;
+  if (a.cerradas) op.cerradas = true;
+  if (a.rampas) op.rampas = true;
   const notas = a.nota ? lista(a.nota) : null;
   if (notas) {
     if (op.evaluar === false) throw new Error('--nota necesita la nota: quita --sin-nota');
@@ -360,7 +362,8 @@ const PUZLES_JS = path.join(__dirname, '..', 'js', 'puzles.js');
 // Los tipos que presenta cada capítulo (LC-DESIGN §23; provisional, se ajusta
 // jugando). La pantalla de capítulos los dice («+ celdas en total y cosecha grande»).
 const NUEVOS_CAPITULO = { 0: [], 1: ['marcadas', 'cosechas'], 2: ['total', 'grande'], 3: ['escalera', 'panal'],
-  4: ['combinado', 'rojas'], 5: ['orden'], 6: ['aplanar'] };
+  4: ['combinado', 'rojas'], 5: ['orden'], 6: ['aplanar'], 7: ['exacta', 'alterna'], 8: ['abrir'], 9: [] };
+const EXPLICA_CAPITULO = { 9: 'Las rampas ⇅ unen celdas de dos niveles seguidos.' };
 
 function leerPuzlesJs() {
   if (!fs.existsSync(PUZLES_JS)) return { CAPITULOS: [], PUZLES: [] };
@@ -414,7 +417,10 @@ async function meter(a) {
   for (const c of caps) for (const p0 of c.puzles) {
     if (anadir && yaEstan.has(`${p0.lote}/${p0.id}`)) { console.log(`  ${p0.id}: ya está en js/puzles.js, se salta`); continue; }
     const p = anadir ? { ...p0, orden: ++fin[c.capitulo] } : p0;
-    const nivel = { tablero: p.nivel.tablero, rotas: p.nivel.rotas, height: p.nivel.height, paso: p.nivel.paso, objetivo: p.nivel.objetivo };
+    const nivel = { tablero: p.nivel.tablero, rotas: p.nivel.rotas,
+                    ...(p.nivel.cerradas && p.nivel.cerradas.length ? { cerradas: p.nivel.cerradas } : {}),
+                    ...(p.nivel.rampas && p.nivel.rampas.length ? { rampas: p.nivel.rampas } : {}),
+                    height: p.nivel.height, paso: p.nivel.paso, objetivo: p.nivel.objetivo };
     const id = `C${c.capitulo}-${String(p.orden).padStart(2, '0')}`;
     const juego = { id, ...nivel, minimo: p.minimo, solucion: p.solucion };
     const pruebas = [comprobar({ nivel, solucion: p.solucion, minimo: p.minimo }), jugarConElJuego(juego), minimoSigue(juego)];
@@ -433,7 +439,7 @@ async function meter(a) {
   const PUZLES = [...antes.PUZLES.filter(p => anadir || !tocados.has(p.capitulo)), ...nuevos]
     .sort((x, y) => x.capitulo - y.capitulo || x.orden - y.orden);
   const ns = [...new Set(PUZLES.map(p => p.capitulo))].sort((x, y) => x - y);
-  const CAPITULOS = ns.map(n => ({ n, nuevos: NUEVOS_CAPITULO[n] || [] }));
+  const CAPITULOS = ns.map(n => ({ n, nuevos: NUEVOS_CAPITULO[n] || [], ...(EXPLICA_CAPITULO[n] ? { explica: EXPLICA_CAPITULO[n] } : {}) }));
   // Provisional mientras quede algún nivel que no eligió Iñigo.
   const provisionales = PUZLES.filter(p => p.origen && p.origen.provisional).length;
   escribirPuzlesJs(CAPITULOS, PUZLES, provisionales > 0);

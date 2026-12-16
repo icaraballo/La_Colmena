@@ -194,6 +194,7 @@ const PUZZLE_NUCLEO = 15;
 // La interfaz y la máquina (puzles/objetivos.js) las sacan de aquí: no se
 // escriben a mano en ningún otro sitio.
 const marcadasTxt = cs => cs.length === 1 ? 'la celda marcada' : `las ${cs.length} celdas marcadas`;
+const secuenciaAlterna = n => Array.from({ length: n }, (_, k) => k % 2 === 0 ? 'A' : 'B').join(' → ');
 const OBJETIVO_INFO = {
   marcadas:  { nombre: 'Celdas marcadas',       frase: o => `Cosecha ${marcadasTxt(o.celdas)}`, progreso: 'Marcadas',
                explica: 'Cosecha las celdas marcadas.' },
@@ -217,6 +218,14 @@ const OBJETIVO_INFO = {
   // son hueco (la máquina las rellena desde `rotas`); no se marcan en pantalla.
   aplanar:   { nombre: 'Aplanar el panal',      frase: o => `Deja todo el panal en ${NOMBRE_NIVEL[o.nivel]} a la vez`, progreso: 'Celdas',
                explica: 'Deja todo el panal en un mismo nivel, a la vez.' },
+  // Cap. 7 (T-59): precisión de tamaño exacto y cosechas alternas entre dos zonas.
+  exacta:    { nombre: 'Cosecha exacta',        frase: o => `Cosecha exactamente ${o.n} celdas de una vez`, progreso: 'Exacta',
+               explica: 'Cosecha un número exacto de celdas de una sola vez.' },
+  alterna:   { nombre: 'Cosecha alterna',       frase: o => `Cosecha alternando zonas: ${secuenciaAlterna(o.n)}`, progreso: 'Alterna',
+               explica: 'Alterna cosechas entre la zona A y la zona B, empezando por la A.' },
+  // Cap. 8 (T-60): celdas cerradas (se abren al jugar en cualquier vecina; conservan su nivel visible).
+  abrir:     { nombre: 'Abrir el panal',        frase: () => 'Abre todas las celdas cerradas', progreso: 'Abiertas',
+               explica: 'Algunas celdas empiezan cerradas: juega al lado para abrirlas.' },
 };
 
 // ---------------------------------------------------------------------------
@@ -502,7 +511,7 @@ function tieneDificultad(modo) {
 // jugando en el móvil no hay forma de saber si lo que tienes delante es lo
 // último que se subió.
 // Se mantiene a mano y tiene que coincidir con package.json (ver Recetas).
-const VERSION = 'v11.36';
+const VERSION = 'v11.37';
 
 // Opinar (v11.14, T-56, §5.107; dentro del juego desde la v11.16, §5.109): una hoja
 // del juego con las preguntas del formulario de Google; al enviar, el juego manda

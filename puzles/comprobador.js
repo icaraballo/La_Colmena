@@ -16,7 +16,7 @@ function partidaAparte(nivel) {
   const o = nivel.objetivo;
   const s = estadoPuzle(nivel);
   const cosechadas = new Set();
-  let cos = 0, tot = 0, maxCos = 0, maxPaso = 0;
+  let cos = 0, tot = 0, maxCos = 0, maxPaso = 0, exacta = false, alt = 0;
   const todas = cs => cs.every(i => cosechadas.has(i));
 
   function cumplido() {
@@ -27,8 +27,11 @@ function partidaAparte(nivel) {
       case 'combinado': return tot >= o.n && todas(o.celdas);
       case 'grande':    return maxCos >= o.n;
       case 'escalera':  return maxPaso >= o.n;
-      case 'panal':     return o.celdas.every(i => s.height[i] === o.nivel);
-      case 'aplanar':   return o.vivas.every(i => s.height[i] === o.nivel);
+      case 'panal':     return o.celdas.every(i => !s.cerrada[i] && s.height[i] === o.nivel);
+      case 'aplanar':   return o.vivas.every(i => !s.cerrada[i] && s.height[i] === o.nivel);
+      case 'exacta':    return exacta;
+      case 'alterna':   return alt >= o.n;
+      case 'abrir':     return !s.cerrada.some(Boolean);
       default: throw new Error(`objetivo desconocido: ${o.tipo}`);
     }
   }
@@ -40,9 +43,18 @@ function partidaAparte(nivel) {
     if (cosecha && o.tipo === 'rojas' && cells.some(i => o.rojas.includes(i))) return 'cosecha una roja';
     if (cosecha && o.tipo === 'orden' && cells.includes(o.celdas[1]) && !cosechadas.has(o.celdas[0]))
       return 'cosecha la B antes que la A';
+    if (cosecha && o.tipo === 'alterna') {
+      const tocaA = cells.some(i => o.zonaA.includes(i));
+      const tocaB = cells.some(i => o.zonaB.includes(i));
+      if (alt % 2 === 0 && tocaB) return 'toca zona A, no B';
+      if (alt % 2 === 1 && tocaA) return 'toca zona B, no A';
+      if (alt % 2 === 0 && tocaA) alt++;
+      else if (alt % 2 === 1 && tocaB) alt++;
+    }
     maxPaso = Math.max(maxPaso, cells.length);
     if (cosecha) {
       cos++; tot += cells.length; maxCos = Math.max(maxCos, cells.length);
+      if (o.tipo === 'exacta' && cells.length === o.n) exacta = true;
       cells.forEach(i => cosechadas.add(i));
     }
     M.commitTurn(s, cells);

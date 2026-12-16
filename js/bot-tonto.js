@@ -80,6 +80,32 @@ function buscarJugada(s, L, nivelPreferido, R, forzar) {
       if (conjunto.length === L) return conjunto;
     }
   }
+  // Con rampas (Cap. 9): si no hubo meseta homogénea, buscar una cadena mixta (h, h+1)
+  // por aristas válidas de rampa para que el bot tonto nunca tenga cuelgues fantasma.
+  if (s.tieneRampas && nivelPreferido === undefined && L >= 2) {
+    for (const inicio of inicios) {
+      const h0 = s.height[inicio];
+      if (h0 >= MAX_LEVEL) continue;
+      const pares = [];
+      if (h0 < MAX_LEVEL - 1) pares.push(h0);
+      if (h0 > AGUA) pares.push(h0 - 1);
+      for (const h of shuffled(pares, R)) {
+        const visto = new Uint8Array(s.height.length); visto[inicio] = 1;
+        const conjunto = [inicio], cola = [inicio];
+        while (cola.length && conjunto.length < L) {
+          const u = cola.shift();
+          for (const v of shuffled(vecinas(s, u), R)) {
+            if (visto[v] || !jugable(s, v)) continue;
+            if (s.height[v] !== h && s.height[v] !== h + 1) continue;
+            if (!enlaceRampa(s, u, v)) continue;
+            visto[v] = 1; conjunto.push(v); cola.push(v);
+            if (conjunto.length === L) break;
+          }
+        }
+        if (conjunto.length === L) return conjunto;
+      }
+    }
+  }
   return null;
 }
 

@@ -38,7 +38,7 @@ const FOOTER = `
      siguienteDesastre, mesetaDeNivel, ESCALERA_TOPE, COSECHA_LIMPIA, DESASTRES_MAX_ACTIVOS, ITEM_INFO, ITEMS_VISIBLES, pasoDeCadena,
      rng, shuffled, buscarJugada, elegirJugada,
      serializarPartida, restaurarPartida, GUARDADO_VERSION,
-     TABLEROS, vecinas, existe,
+     TABLEROS, vecinas, existe, enlaceRampa,
      CONTAGIO_CADA, TURNOS_CONTAGIO, HUELLA_RESTA, NIVELES_CONTAGIABLES, celdasMarcadas,
      penalizacionHuellas, contagioInminente, turnosParaContagio, turnosRestantes, contagiar, marcada,
      CERRADAS_EXPANSION, ARRANQUE_EXPANSION, TOPE_EXPANSION, ABRE_COSECHA_PEQUENA,

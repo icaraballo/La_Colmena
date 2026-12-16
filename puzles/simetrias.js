@@ -45,7 +45,13 @@ function transformar(nivel, p) {
   if (o.celdas) ob.celdas = o.tipo === 'orden' ? m(o.celdas) : orden(o.celdas);   // en orden, A y B no se reordenan
   if (o.rojas) ob.rojas = orden(o.rojas);
   if (o.vivas) ob.vivas = orden(o.vivas);
-  return { tablero: nivel.tablero, rotas: orden(nivel.rotas), height, paso: nivel.paso, objetivo: ob };
+  if (o.zonaA) ob.zonaA = orden(o.zonaA);                                         // en alterna, A y B no se intercambian
+  if (o.zonaB) ob.zonaB = orden(o.zonaB);
+  const cerradas = nivel.cerradas && nivel.cerradas.length ? orden(nivel.cerradas) : null;
+  const rampas = nivel.rampas && nivel.rampas.length ? orden(nivel.rampas) : null;
+  return { tablero: nivel.tablero, rotas: orden(nivel.rotas),
+           ...(cerradas ? { cerradas } : {}), ...(rampas ? { rampas } : {}),
+           height, paso: nivel.paso, objetivo: ob };
 }
 
 // Las claves del objetivo, siempre en el mismo orden, para que la huella no dependa
@@ -57,7 +63,10 @@ function huellaCanonica(nivel) {
   let min = null;
   for (const p of simetrias(nivel.tablero)) {
     const t = transformar(nivel, p);
-    const h = JSON.stringify([t.tablero, t.rotas, t.height, t.paso, ordenarObjetivo(t.objetivo)]);
+    const tupla = [t.tablero, t.rotas, t.height, t.paso, ordenarObjetivo(t.objetivo)];
+    if (t.cerradas) tupla.push(['c', t.cerradas]);
+    if (t.rampas) tupla.push(['r', t.rampas]);
+    const h = JSON.stringify(tupla);
     if (min === null || h < min) min = h;
   }
   return min;

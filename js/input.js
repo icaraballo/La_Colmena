@@ -67,10 +67,28 @@ function pasoDeCadena(s, cadena, i, porque) {
     return { cells, desde, trail: [...trail, i], deshaciendo: false };
   }
   if (!jugable(s, i)) return cadena;
-  const h = nivelEnCurso(s, cells);
-  if (!esReina(s, i) && h !== -1 && s.height[i] !== h) {                // misma altura
-    if (porque) porque.motivo = 'nivel';
-    return cadena;
+  if (s.tieneRampas) {
+    // Con rampas (Cap. 9, T-61): la arista aqui→i debe ser válida (mismo nivel o ±1
+    // tocando una rampa, sin 4↔5) y el conjunto total debe abarcar como mucho 2 niveles contiguos.
+    if (!enlaceRampa(s, aqui, i)) {
+      if (porque) porque.motivo = 'nivel';
+      return cadena;
+    }
+    let mn = s.height[i], mx = s.height[i];
+    for (const c of cells) {
+      if (s.height[c] < mn) mn = s.height[c];
+      if (s.height[c] > mx) mx = s.height[c];
+    }
+    if (mx - mn > 1 || (mx > mn && mx >= MAX_LEVEL)) {
+      if (porque) porque.motivo = 'nivel';
+      return cadena;
+    }
+  } else {
+    const h = nivelEnCurso(s, cells);
+    if (!esReina(s, i) && h !== -1 && s.height[i] !== h) {                // misma altura
+      if (porque) porque.motivo = 'nivel';
+      return cadena;
+    }
   }
   if (completa) { if (porque) porque.motivo = 'lleno'; return cadena; } // ni una de más
 

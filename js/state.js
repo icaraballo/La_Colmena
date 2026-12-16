@@ -55,6 +55,11 @@ function createState(modo = MODOS.INVIERNO, dificultad = 'normal', seed = 1) {
 
     // --- Expansión (T-44) ---
     completado: false,   // se abrió el panal entero antes del tope
+    // Puzzle (Cap. 8, T-60): cualquier jugada en una vecina abre las cerradas adyacentes.
+    abreVecinas: false,
+    // Puzzle (Cap. 9, T-61): celdas rampa que permiten enlazar vecinas a ±1 nivel (0..4, nunca 4↔5).
+    rampa: new Uint8Array(n),
+    tieneRampas: false,
 
     // --- reloj (Contrarreloj) ---
     reloj: CONFIG_MODO[modo].reloj ? RELOJ_INICIAL : 0,
@@ -143,6 +148,16 @@ function tilesPlayable(s) {
 
 function esReina(s, i) { return !!s.item && s.item.tipo === ITEMS.REINA && s.item.tile === i; }
 
+// Puzzle (Cap. 9, T-61): ¿pueden enlazarse directamente dos vecinas jugables u y v?
+// Mismo nivel siempre; ±1 nivel sólo si alguna es rampa y ninguna es abeja (sin 4↔5).
+function enlaceRampa(s, u, v) {
+  const hu = s.height[u], hv = s.height[v];
+  if (hu === hv) return true;
+  if (!s.tieneRampas) return false;
+  if (hu >= MAX_LEVEL || hv >= MAX_LEVEL) return false;
+  return Math.abs(hu - hv) === 1 && !!(s.rampa[u] || s.rampa[v]);
+}
+
 // ---------------------------------------------------------------------------
 // (a) Validar un arrastre
 // ---------------------------------------------------------------------------
@@ -150,9 +165,9 @@ function esReina(s, i) { return !!s.item && s.item.tipo === ITEMS.REINA && s.ite
 // pasar por una celda ya elegida para llegar a otra rama (tránsito). Por eso se
 // comprueba la conexidad con un flood-fill y no la contigüidad par a par.
 //
-// Reglas: todas al mismo nivel, ninguna hueco ni con seda, conexas, y longitud
-// exactamente `step` (o cualquiera si hay danza). La reina es comodín: cuenta
-// como del nivel de la cadena.
+// Reglas: todas al mismo nivel (o dos niveles contiguos 0..4 enlazados por rampa),
+// ninguna hueco ni con seda, conexas, y longitud exactamente `step` (o cualquiera
+// si hay danza). La reina es comodín: cuenta como del nivel de la cadena.
 //
 // El nivel 5 SÍ es un arrastre válido: es la cosecha.
 function isValidDrag(s, cells) {
@@ -164,15 +179,32 @@ function isValidDrag(s, cells) {
     if (!(i >= 0 && i < s.height.length)) return false;
     if (!jugable(s, i)) return false;
   }
-  if (nivelCadena(s, cells) === -1) return false;
+  const h = nivelCadena(s, cells);
+  let mixta = false;
+  if (h === -1) {
+    if (!s.tieneRampas) return false;
+    let mn = MAX_LEVEL, mx = 0;
+    for (const i of cells) {
+      if (s.height[i] < mn) mn = s.height[i];
+      if (s.height[i] > mx) mx = s.height[i];
+    }
+    // Opción 1A + 2A: como mucho dos niveles contiguos y nunca mezclando abeja (5).
+    if (mx - mn !== 1 || mx >= MAX_LEVEL) return false;
+    mixta = true;
+  }
 
-  // Conexidad: flood-fill restringido a las celdas elegidas.
+  // Conexidad: flood-fill restringido a las celdas elegidas (y en cadenas mixtas,
+  // sólo cruzando de nivel a través de una celda rampa).
   const dentro = new Set(cells);
   const visto = new Set([cells[0]]);
   const pila = [cells[0]];
   while (pila.length) {
     const u = pila.pop();
-    for (const v of vecinas(s, u)) if (dentro.has(v) && !visto.has(v)) { visto.add(v); pila.push(v); }
+    for (const v of vecinas(s, u)) {
+      if (!dentro.has(v) || visto.has(v)) continue;
+      if (mixta && !enlaceRampa(s, u, v)) continue;
+      visto.add(v); pila.push(v);
+    }
   }
   return visto.size === cells.length;
 }
@@ -206,6 +238,28 @@ function nivelCadena(s, cells) {
 function biggestCoherentArea(s) {
   let best = 0;
   for (let h = AGUA; h <= MAX_LEVEL; h++) best = Math.max(best, mesetaDeNivel(s, h));
+  // Con rampas (Cap. 9): una cadena también puede unir dos niveles contiguos (h, h+1)
+  // con h en 0..3 a través de celdas rampa.
+  if (s.tieneRampas) {
+    for (let h = AGUA; h < MAX_LEVEL - 1; h++) best = Math.max(best, mesetaRampa(s, h));
+  }
+  return best;
+}
+
+// Mayor componente conexa que mezcla niveles h y h+1 (h < 4) por aristas válidas de rampa.
+function mesetaRampa(s, h) {
+  const de = i => jugable(s, i) && (s.height[i] === h || s.height[i] === h + 1);
+  const seen = new Uint8Array(s.height.length);
+  let best = 0;
+  for (let start = 0; start < s.height.length; start++) {
+    if (seen[start] || !de(start)) continue;
+    const stack = [start]; seen[start] = 1; let size = 0;
+    while (stack.length) {
+      const u = stack.pop(); size++;
+      for (const v of vecinas(s, u)) if (!seen[v] && de(v) && enlaceRampa(s, u, v)) { seen[v] = 1; stack.push(v); }
+    }
+    if (size > best) best = size;
+  }
   return best;
 }
 
@@ -246,6 +300,21 @@ function grupoMeseta(s) {
         for (const v of vecinas(s, u)) if (!seen[v] && de(v)) { seen[v] = 1; stack.push(v); }
       }
       if (grupo.length > mejor.length) mejor = grupo;
+    }
+  }
+  if (s.tieneRampas) {
+    for (let h = AGUA; h < MAX_LEVEL - 1; h++) {
+      const de = i => jugable(s, i) && (s.height[i] === h || s.height[i] === h + 1);
+      const seen = new Uint8Array(s.height.length);
+      for (let start = 0; start < s.height.length; start++) {
+        if (seen[start] || !de(start)) continue;
+        const grupo = [], stack = [start]; seen[start] = 1;
+        while (stack.length) {
+          const u = stack.pop(); grupo.push(u);
+          for (const v of vecinas(s, u)) if (!seen[v] && de(v) && enlaceRampa(s, u, v)) { seen[v] = 1; stack.push(v); }
+        }
+        if (grupo.length > mejor.length) mejor = grupo;
+      }
     }
   }
   return mejor.sort((a, b) => a - b);
@@ -302,11 +371,20 @@ function commitTurn(s, cells) {
     // jugable la partida no terminaba (palanca 1 del cambio agua/celda rota).
     if (L >= COSECHA_GRANDE && cfg.desastres) limpiarAmenaza(s);
   } else {
-    for (const i of cells) s.height[i] = h + 1;
+    // En cadenas mixtas con rampas (sin reina), cada celda sube +1 sobre su propio nivel.
+    if (s.tieneRampas && h === -1) {
+      for (const i of cells) s.height[i]++;
+    } else {
+      for (const i of cells) s.height[i] = h + 1;
+    }
     // Subir agua es jugada de terreno, no de construcción: gasta turno y hace
     // crecer el paso, pero no da puntos.
     if (cfg.puntua && h !== AGUA) s.score += 10 * L * L * bonusMultiplier(L);
   }
+  // Puzzle (Cap. 8, T-60): cualquier jugada (subir o cosechar) abre todas las
+  // cerradas adyacentes a la cadena, conservando el nivel que ya traían. Va antes
+  // de biggestCoherentArea para que ya cuenten en el paso siguiente.
+  if (s.abreVecinas) abrirVecinas(s, cells);
 
   s.turn++;
   s.arrancado = true;   // el reloj empieza a correr con el primer arrastre (v5)
@@ -673,6 +751,14 @@ function abrirCeldas(s, cells) {
   for (const i of tiles) { s.cerrada[i] = 0; s.height[i] = AGUA; }
   s.eventos.push({ type: 'abre', tiles, gana, tocadas: tocadas.length });
 }
+// Puzzle (Cap. 8, T-60): abre todas las cerradas adyacentes a la jugada sin tocar
+// su nivel (ya venían con su altura visible). Determinista: en Puzzle no hay azar.
+function abrirVecinas(s, cells) {
+  const tiles = cerradasQueToca(s, cells);
+  if (!tiles.length) return;
+  for (const i of tiles) s.cerrada[i] = 0;
+  s.eventos.push({ type: 'abre', tiles, gana: tiles.length, tocadas: tiles.length });
+}
 function abiertas(s) {
   return CERRADAS_EXPANSION.filter(i => !s.cerrada[i]).length;
 }
@@ -848,11 +934,19 @@ function crearPuzle(nivel, { guiada = false } = {}) {
   s.roto = new Uint8Array(n);
   for (const i of nivel.rotas) { s.roto[i] = 1; s.height[i] = AGUA; }
   s.cerrada = new Uint8Array(n);
+  const cerradas = nivel.cerradas || [];
+  for (const i of cerradas) s.cerrada[i] = 1;
+  s.abreVecinas = cerradas.length > 0;
+  s.rampa = new Uint8Array(n);
+  const rampas = nivel.rampas || [];
+  for (const i of rampas) s.rampa[i] = 1;
+  s.tieneRampas = rampas.length > 0;
   s.sedaHasta = new Int32Array(n);
   s.step = nivel.paso;
   s.puzle = {
     id: nivel.id, objetivo: nivel.objetivo, minimo: nivel.minimo,
     limite: nivel.limite === null ? null : nivel.minimo + PUZZLE_MARGEN,
+    cerradasIni: cerradas.length,
     seg: seguimientoPuzle(nivel.objetivo),
     guiada,
     resultado: null,   // { gana: true, turnos, estrellas, guiada } | { gana: false, motivo }
@@ -860,25 +954,36 @@ function crearPuzle(nivel, { guiada = false } = {}) {
   return s;
 }
 
-// El seguimiento, igual para los diez tipos:
+// El seguimiento, igual para los doce tipos:
 //   cos (cosechas), tot (celdas cosechadas), maxCos (la mayor cosecha),
-//   maxPaso (el arrastre más largo), pend (marcadas que faltan por cosechar).
+//   maxPaso (el arrastre más largo), pend (marcadas que faltan por cosechar),
+//   exacta (cosecha exacta conseguida), alt (cosechas alternas completadas).
 const PUZLE_CON_MARCADAS = ['marcadas', 'combinado', 'rojas', 'orden'];
 function seguimientoPuzle(o) {
-  return { cos: 0, tot: 0, maxCos: 0, maxPaso: 0, pend: PUZLE_CON_MARCADAS.includes(o.tipo) ? o.celdas.slice() : [] };
+  return { cos: 0, tot: 0, maxCos: 0, maxPaso: 0, exacta: false, alt: 0,
+           pend: PUZLE_CON_MARCADAS.includes(o.tipo) ? o.celdas.slice() : [] };
 }
 // Lo que cambia al jugar `cells` (cosecha = estaban en abeja). Devuelve uno nuevo.
-function avanzarPuzle(g, cells, cosecha) {
+function avanzarPuzle(g, cells, cosecha, o) {
   const L = cells.length;
-  const n = { cos: g.cos, tot: g.tot, maxCos: g.maxCos, maxPaso: Math.max(g.maxPaso, L), pend: g.pend };
+  const n = { cos: g.cos, tot: g.tot, maxCos: g.maxCos, maxPaso: Math.max(g.maxPaso, L),
+              exacta: !!g.exacta, alt: g.alt || 0, pend: g.pend };
   if (cosecha) {
     n.cos++; n.tot += L; n.maxCos = Math.max(n.maxCos, L);
     if (n.pend.length) n.pend = n.pend.filter(i => !cells.includes(i));
+    if (o && o.tipo === 'exacta' && L === o.n) n.exacta = true;
+    if (o && o.tipo === 'alterna') {
+      const tocaA = cells.some(i => o.zonaA.includes(i));
+      const tocaB = cells.some(i => o.zonaB.includes(i));
+      if (n.alt % 2 === 0 && tocaA && !tocaB) n.alt++;
+      else if (n.alt % 2 === 1 && tocaB && !tocaA) n.alt++;
+    }
   }
   return n;
 }
-// ¿Cumplido? `height` son los niveles actuales (los usa `panal`).
-function cumplidoPuzle(g, height, o) {
+// ¿Cumplido? `height` son los niveles actuales (los usa `panal` y `aplanar`),
+// `cerrada` el array de celdas cerradas (para `abrir`, `panal` y `aplanar`).
+function cumplidoPuzle(g, height, o, cerrada) {
   switch (o.tipo) {
     case 'marcadas': case 'rojas': case 'orden': return g.pend.length === 0;
     case 'cosechas':  return g.cos >= o.n;
@@ -886,8 +991,11 @@ function cumplidoPuzle(g, height, o) {
     case 'combinado': return g.tot >= o.n && g.pend.length === 0;
     case 'grande':    return g.maxCos >= o.n;
     case 'escalera':  return g.maxPaso >= o.n;
-    case 'panal':     return o.celdas.every(i => height[i] === o.nivel);
-    case 'aplanar':   return o.vivas.every(i => height[i] === o.nivel);
+    case 'panal':     return o.celdas.every(i => (!cerrada || !cerrada[i]) && height[i] === o.nivel);
+    case 'aplanar':   return o.vivas.every(i => (!cerrada || !cerrada[i]) && height[i] === o.nivel);
+    case 'exacta':    return !!g.exacta;
+    case 'alterna':   return (g.alt || 0) >= o.n;
+    case 'abrir':     return !cerrada || !cerrada.some(Boolean);
   }
   throw new Error(`objetivo desconocido: ${o.tipo}`);
 }
@@ -897,16 +1005,24 @@ function rompePuzle(g, o, cells, cosecha) {
   if (o.tipo === 'rojas' && cells.some(i => o.rojas.includes(i))) return 'roja';
   // La B con la A pendiente pierde, también en la misma cosecha.
   if (o.tipo === 'orden' && cells.includes(o.celdas[1]) && g.pend.includes(o.celdas[0])) return 'orden';
+  // En alterna, cosechar la zona que NO toca (o las dos a la vez) pierde.
+  if (o.tipo === 'alterna') {
+    const tocaA = cells.some(i => o.zonaA.includes(i));
+    const tocaB = cells.some(i => o.zonaB.includes(i));
+    const alt = g.alt || 0;
+    if (alt % 2 === 0 && tocaB) return 'alternaA';
+    if (alt % 2 === 1 && tocaA) return 'alternaB';
+  }
   return null;
 }
 const estrellasPuzle = (turnos, minimo) => Math.max(1, Math.min(3, 3 - (turnos - minimo)));
 
 function cerrarTurnoPuzle(s, cells, cosecha, rompe) {
   const p = s.puzle;
-  p.seg = avanzarPuzle(p.seg, cells, cosecha);
+  p.seg = avanzarPuzle(p.seg, cells, cosecha, p.objetivo);
   let motivo = null;
   if (rompe) motivo = rompe;
-  else if (cumplidoPuzle(p.seg, s.height, p.objetivo)) {
+  else if (cumplidoPuzle(p.seg, s.height, p.objetivo, s.cerrada)) {
     const estrellas = estrellasPuzle(s.turn, p.minimo);
     p.resultado = { gana: true, turnos: s.turn, guiada: !!p.guiada,
                     estrellas: p.guiada ? Math.min(PUZZLE_GUIADA_ESTRELLAS, estrellas) : estrellas };
@@ -927,10 +1043,22 @@ function cerrarTurnoPuzle(s, cells, cosecha, rompe) {
 // Para la interfaz: qué marcar en el panal y la frase del objetivo.
 function objetivoPuzle(s) {
   const o = s.puzle.objetivo;
+  const letras = {};
+  if (o.tipo === 'orden') { letras[o.celdas[0]] = 'A'; letras[o.celdas[1]] = 'B'; }
+  if (o.tipo === 'alterna') {
+    for (const i of o.zonaA) letras[i] = 'A';
+    for (const i of o.zonaB) letras[i] = 'B';
+  }
+  const rampas = [];
+  if (s.tieneRampas) for (let i = 0; i < s.rampa.length; i++) if (s.rampa[i]) rampas.push(i);
   return {
     tipo: o.tipo, frase: OBJETIVO_INFO[o.tipo].frase(o),
-    marcadas: o.celdas ? o.celdas.slice() : [], rojas: o.rojas ? o.rojas.slice() : [],
-    letras: o.tipo === 'orden' ? { [o.celdas[0]]: 'A', [o.celdas[1]]: 'B' } : {},
+    marcadas: o.celdas ? o.celdas.slice() : (o.zonaA ? o.zonaA.slice() : []),
+    zonaB: o.zonaB ? o.zonaB.slice() : [],
+    rojas: o.rojas ? o.rojas.slice() : [],
+    rampas,
+    letras,
+    tocaZona: o.tipo === 'alterna' ? ((s.puzle.seg.alt || 0) % 2 === 0 ? 'A' : 'B') : null,
     nivel: o.tipo === 'panal' || o.tipo === 'aplanar' ? o.nivel : null,
   };
 }
@@ -944,8 +1072,19 @@ function progresoPuzle(s) {
     case 'combinado': return { etiqueta, valor: g.tot, de: o.n, marcada: g.pend.length === 0 };
     case 'grande':    return { etiqueta, valor: g.maxCos, de: o.n };
     case 'escalera':  return { etiqueta, valor: g.maxPaso, de: o.n };
-    case 'panal':     return { etiqueta, valor: o.celdas.filter(i => s.height[i] === o.nivel).length, de: o.celdas.length };
-    case 'aplanar':   return { etiqueta, valor: o.vivas.filter(i => s.height[i] === o.nivel).length, de: o.vivas.length };
+    case 'panal':     return { etiqueta, valor: o.celdas.filter(i => !s.cerrada[i] && s.height[i] === o.nivel).length, de: o.celdas.length };
+    case 'aplanar':   return { etiqueta, valor: o.vivas.filter(i => !s.cerrada[i] && s.height[i] === o.nivel).length, de: o.vivas.length };
+    case 'exacta':    return { etiqueta, valor: g.exacta ? 1 : 0, de: 1 };
+    case 'alterna': {
+      const alt = g.alt || 0;
+      return { etiqueta: alt < o.n ? `Toca ${alt % 2 === 0 ? 'A' : 'B'}` : etiqueta, valor: alt, de: o.n };
+    }
+    case 'abrir': {
+      let quedan = 0;
+      for (let i = 0; i < s.cerrada.length; i++) if (s.cerrada[i]) quedan++;
+      const de = s.puzle.cerradasIni || quedan || 1;
+      return { etiqueta, valor: Math.max(0, de - quedan), de };
+    }
   }
 }
 

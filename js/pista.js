@@ -15,13 +15,13 @@
 // Las funciones del motor que piden puzles/objetivos.js y puzles/juego.js. En el
 // navegador y en los tests son las globales de state.js y constants.js.
 function motorDelJuego() {
-  return { createState, commitTurn, jugable, existe, vecinas, TABLEROS, MODOS, AGUA, MAX_LEVEL,
+  return { createState, commitTurn, jugable, existe, vecinas, enlaceRampa, TABLEROS, MODOS, AGUA, MAX_LEVEL,
            OBJETIVO_INFO, seguimientoPuzle, avanzarPuzle, cumplidoPuzle, rompePuzle };
 }
 
 // Un estado del juego en la forma del buscador: los niveles, el paso y el
 // seguimiento del objetivo (el mismo en el motor y en la máquina).
-const estadoBuscador = s => ({ h: s.height.slice(), step: s.step, ...s.puzle.seg });
+const estadoBuscador = s => ({ h: s.height.slice(), step: s.step, ...(s.abreVecinas ? { c: s.cerrada.slice() } : {}), ...s.puzle.seg });
 
 // `nivel` de js/puzles.js; `juego` = juegoDeNivel(nivel); `buscar`, buscarPrimera;
 // `camino` = los estados del turno 0 al de ahora (estadoBuscador); `limite`, el del

@@ -211,7 +211,7 @@ textarea { width: 100%; min-height: 64px; background: var(--fondo); color: var(-
           <button data-entra="si">Sí</button><button data-entra="quizas">Quizás</button><button data-entra="no">No</button></div>
         <div class="fila" id="fila-capitulo" hidden><span class="q">¿En qué capítulo?</span>
           <button data-cap="0">0 · Tutorial</button><button data-cap="1">1</button><button data-cap="2">2</button>
-          <button data-cap="3">3</button><button data-cap="4">4</button><button data-cap="5">5</button><button data-cap="6">6</button></div>
+          <button data-cap="3">3</button><button data-cap="4">4</button><button data-cap="5">5</button><button data-cap="6">6</button><button data-cap="7">7</button><button data-cap="8">8</button><button data-cap="9">9</button></div>
         <textarea id="nota" placeholder="Opcional: qué te ha gustado, qué cambiarías, dónde te has atascado"></textarea>
         <div class="fila"><button class="primario" id="bguardar">Guardar opinión</button><span id="guardado"></span></div>
         <div id="evaluador" hidden></div>
@@ -244,7 +244,7 @@ const $ = id => document.getElementById(id);
 const TIPO_NOMBRE = Object.fromEntries(TIPOS.map(t => [t, OBJETIVO_INFO[t].nombre]));
 const DIF_TXT = { facil: 'fácil', medio: 'medio', dificil: 'difícil' };
 const ENTRA_TXT = { si: 'sí', quizas: 'quizás', no: 'no' };
-const CAPITULOS = [0, 1, 2, 3, 4, 5, 6];
+const CAPITULOS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 // ---------------------------------------------------------------------------
 // Lo guardado: las valoraciones y el orden de cada capítulo, en este navegador.
@@ -315,7 +315,7 @@ const limite = p => p.minimo + 2;
 const estrellasTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const nivelDe = p => ({ ...p.nivel, id: p.id, minimo: p.minimo });
 // Una copia del estado, para deshacer: los arrays que cambian y el puzle.
-const copia = st => ({ ...st, height: st.height.slice(), roto: st.roto.slice(), puzle: { ...st.puzle } });
+const copia = st => ({ ...st, height: st.height.slice(), roto: st.roto.slice(), cerrada: st.cerrada.slice(), puzle: { ...st.puzle } });
 
 function abrir(k, desdeLista) {
   actual = k; modoSol = -1; borrador = {};
@@ -341,12 +341,13 @@ function tocar(i) {
 // Por qué la selección todavía no es una jugada (el motor sólo dice sí o no).
 function motivoSeleccion() {
   const verbo = modoEntrada === 'arrastrar' ? 'Arrastra' : 'Toca';
-  if (!sel.length) return s.step === 1 ? `${modoEntrada === 'arrastrar' ? 'Pulsa' : 'Toca'} 1 celda.` : `${verbo} ${s.step} celdas juntas al mismo nivel.`;
+  if (!sel.length) return s.step === 1 ? `${modoEntrada === 'arrastrar' ? 'Pulsa' : 'Toca'} 1 celda.` : `${verbo} ${s.step} celdas juntas${s.tieneRampas ? ' al mismo nivel o por una rampa' : ' al mismo nivel'}.`;
   const niveles = new Set(sel.map(i => s.height[i]));
-  if (niveles.size > 1) return 'Las celdas tienen que estar todas al mismo nivel.';
+  if (!s.tieneRampas && niveles.size > 1) return 'Las celdas tienen que estar todas al mismo nivel.';
   if (sel.length < s.step) return `Llevas ${sel.length} de ${s.step}.`;
   if (sel.length > s.step) return `Sobran ${sel.length - s.step}: el paso es ${s.step}.`;
-  if (!MOTOR.isValidDrag(s, sel)) return 'Tienen que formar un grupo unido.';
+  if (!MOTOR.isValidDrag(s, sel)) return s.tieneRampas ? 'Tienen que enlazar por nivel o pasando por una rampa (±1, sin abeja).' : 'Tienen que formar un grupo unido.';
+  if (niveles.size > 1) return 'Listo: cada celda sube 1 nivel (rampa).';
   const h = s.height[sel[0]];
   return h === MOTOR.MAX_LEVEL ? `Listo: cosechas ${sel.length} ${sel.length > 1 ? 'abejas' : 'abeja'}.` : `Listo: suben a ${MOTOR.NOMBRE_NIVEL[h + 1]}.`;
 }
@@ -363,6 +364,8 @@ function jugar() {
   acabar(false, {
     roja: 'Has cosechado una celda roja.',
     orden: 'Has cosechado la B antes que la A.',
+    alternaA: 'Tocaba cosechar en la zona A, no en la B.',
+    alternaB: 'Tocaba cosechar en la zona B, no en la A.',
     fallo: `El paso ${r.paso} ya no cabe: la mayor meseta es de ${r.meseta}.`,
     limite: `Se acabaron los ${limite(p)} turnos.`,
   }[r.motivo]);
@@ -390,15 +393,16 @@ let solEstados = [];
 function verSolucion() {
   const p = P();
   const st = MOTOR.crearPuzle(nivelDe(p));
-  solEstados = [{ h: st.height.slice(), step: st.step, j: [] }];
-  for (const c of p.solucion) { MOTOR.commitTurn(st, c); solEstados.push({ h: st.height.slice(), step: st.step, j: c }); }
+  solEstados = [{ h: st.height.slice(), c: st.cerrada.slice(), step: st.step, j: [] }];
+  for (const c of p.solucion) { MOTOR.commitTurn(st, c); solEstados.push({ h: st.height.slice(), c: st.cerrada.slice(), step: st.step, j: c }); }
   modoSol = 0; pintar();
 }
 
 // Lo que se lleva del objetivo, para el dato «Objetivo» (lo calcula el motor).
 function progreso() {
   const g = MOTOR.progresoPuzle(s);
-  return `${g.valor}<small> / ${g.de}${'marcada' in g ? (g.marcada ? ' · ✓' : ' · ·') : ''}</small>`;
+  const extra = 'marcada' in g ? (g.marcada ? ' · ✓' : ' · ·') : (s.puzle.objetivo.tipo === 'alterna' && g.valor < g.de ? ` · ${g.etiqueta}` : '');
+  return `${g.valor}<small> / ${g.de}${extra}</small>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -417,14 +421,20 @@ function pintar() {
   if (!p) return;
   const n = p.nivel, o = n.objetivo;
   const enSol = modoSol >= 0, vista = enSol ? solEstados[modoSol] : null;
-  const alturas = enSol ? vista.h : s.height, selec = enSol ? vista.j : sel;
-  $('pid').textContent = `${p.id} · ${TIPO_NOMBRE[p.tipo]}`;
+  const alturas = enSol ? vista.h : s.height, cerradas = enSol ? vista.c : s.cerrada, selec = enSol ? vista.j : sel;
+  $('pid').textContent = `${p.id} · ${TIPO_NOMBRE[p.tipo]}${n.cerradas && n.cerradas.length ? ' · cerradas' : ''}${n.rampas && n.rampas.length ? ' · rampas' : ''}`;
   $('pforma').textContent = `${p.forma} · paso inicial ${n.paso}`;
   $('pobjetivo').textContent = OBJETIVO_INFO[o.tipo].frase(o) + '.';
   const ley = [];
   if (o.celdas && o.tipo !== 'orden') ley.push(`<span><i class="muestra" style="border:2.5px dashed var(--marca)"></i>${o.tipo === 'panal' ? 'marcada (nivel objetivo: ' + MOTOR.NOMBRE_NIVEL[o.nivel] + ')' : 'marcada'}</span>`);
   if (o.tipo === 'orden') ley.push('<span><i class="muestra" style="border:2.5px dashed var(--marca)"></i>A y B</span>');
+  if (o.tipo === 'alterna') {
+    ley.push('<span><i class="muestra" style="border:2.5px dashed var(--marca)"></i>zona A</span>');
+    ley.push('<span><i class="muestra" style="border:2.5px dashed #6ee7ff"></i>zona B</span>');
+  }
   if (o.rojas) ley.push('<span><i class="muestra" style="border:2.5px solid var(--roja)"></i>roja: no se puede cosechar</span>');
+  if (n.rampas && n.rampas.length) ley.push('<span><i class="muestra" style="border:2px solid #7ee081"></i>rampa ⇅: une dos niveles seguidos</span>');
+  if (n.cerradas && n.cerradas.length) ley.push('<span><i class="muestra" style="border:2px dashed rgba(237,228,211,0.7)"></i>cerrada: juega al lado</span>');
   ley.push('<span><i class="muestra" style="border:2.5px solid #fff"></i>seleccionada</span>');
   ley.push(`<span>${MOTOR.NOMBRE_NIVEL.map((nm, k) => k + ' ' + nm).join(' · ')}</span>`);
   $('pleyenda').innerHTML = ley.join('');
@@ -444,15 +454,22 @@ function pintar() {
   const svg = $('tablero'); svg.setAttribute('viewBox', `${x0} ${y0} ${w} ${h}`);
   let out = '';
   for (const i of vivas) {
-    const [x, y] = pos[i], nv = alturas[i], esSel = selec.includes(i);
-    const marcada = o.celdas && o.celdas.includes(i), roja = o.rojas && o.rojas.includes(i);
-    out += `<g class="celda" data-i="${i}" tabindex="${enSol ? -1 : 0}" role="button" aria-label="Celda ${i}, ${MOTOR.NOMBRE_NIVEL[nv]}${marcada ? ', marcada' : ''}${roja ? ', roja' : ''}${esSel ? ', seleccionada' : ''}">`;
-    out += `<polygon class="base" points="${hexPts(x, y, R - 1)}" fill="${COLORES[nv]}" stroke="rgba(0,0,0,0.35)" stroke-width="1"/>`;
+    const [x, y] = pos[i], nv = alturas[i], esSel = selec.includes(i), esCer = !!(cerradas && cerradas[i]);
+    const marcada = (o.celdas && o.celdas.includes(i)) || (o.zonaA && o.zonaA.includes(i));
+    const esZonaB = o.zonaB && o.zonaB.includes(i);
+    const esRampa = n.rampas && n.rampas.includes(i);
+    const roja = o.rojas && o.rojas.includes(i);
+    out += `<g class="celda" data-i="${i}" tabindex="${enSol || esCer ? -1 : 0}" role="button" aria-label="Celda ${i}, ${MOTOR.NOMBRE_NIVEL[nv]}${esCer ? ', cerrada' : ''}${esRampa ? ', rampa' : ''}${marcada ? ', marcada' : ''}${esZonaB ? ', zona B' : ''}${roja ? ', roja' : ''}${esSel ? ', seleccionada' : ''}">`;
+    out += `<polygon class="base" points="${hexPts(x, y, R - 1)}" fill="${COLORES[nv]}" fill-opacity="${esCer ? 0.38 : 1}" stroke="${esCer ? 'rgba(237,228,211,0.75)' : 'rgba(0,0,0,0.35)'}" stroke-width="${esCer ? 2.2 : 1}"${esCer ? ' stroke-dasharray="5 3.5"' : ''}/>`;
     if (roja) out += `<polygon points="${hexPts(x, y, R - 3.5)}" fill="none" stroke="#e5484d" stroke-width="3.5"/>`;
+    if (esRampa) out += `<polygon points="${hexPts(x, y, R - 6)}" fill="none" stroke="#7ee081" stroke-width="2.2"/>`;
     if (marcada) out += `<polygon points="${hexPts(x, y, R - (roja ? 8 : 5))}" fill="none" stroke="#ffd23f" stroke-width="2.5" stroke-dasharray="5 3.5"/>`;
+    if (esZonaB) out += `<polygon points="${hexPts(x, y, R - 5)}" fill="none" stroke="#6ee7ff" stroke-width="2.5" stroke-dasharray="5 3.5"/>`;
     if (esSel) out += `<polygon points="${hexPts(x, y, R - 1.5)}" fill="rgba(255,255,255,0.14)" stroke="#ffffff" stroke-width="3.5"/>`;
-    out += `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="650" fill="${nv >= 3 ? 'rgba(30,20,5,0.78)' : 'rgba(255,245,225,0.85)'}" pointer-events="none">${nv}</text>`;
+    out += `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="650" fill="${esCer ? 'rgba(255,245,225,0.62)' : (nv >= 3 ? 'rgba(30,20,5,0.78)' : 'rgba(255,245,225,0.85)')}" pointer-events="none">${nv}</text>`;
+    if (esRampa) out += `<text x="${x - 10}" y="${y + 13}" text-anchor="middle" font-size="10" font-weight="700" fill="#7ee081" pointer-events="none">⇅</text>`;
     if (o.tipo === 'orden' && marcada) out += `<text x="${x}" y="${y - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffd23f" pointer-events="none">${o.celdas[0] === i ? 'A' : 'B'}</text>`;
+    if (o.tipo === 'alterna' && (marcada || esZonaB)) out += `<text x="${x}" y="${y - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="${esZonaB ? '#6ee7ff' : '#ffd23f'}" pointer-events="none">${esZonaB ? 'B' : 'A'}</text>`;
     out += '</g>';
   }
   // El recorrido del dedo, como en el juego: se ve por dónde ha pasado (también el tránsito).
@@ -464,14 +481,18 @@ function pintar() {
   const aviso = $('aviso');
   aviso.className = '';
   if (enSol) {
-    const L = vista.j.length, n0 = modoSol ? solEstados[modoSol - 1].h[vista.j[0]] : null;
+    const L = vista.j.length, prevH = modoSol ? solEstados[modoSol - 1].h : null;
+    const mixta = modoSol && new Set(vista.j.map(i => prevH[i])).size > 1;
+    const n0 = prevH ? prevH[vista.j[0]] : null;
     aviso.textContent = modoSol === 0 ? `Solución del resolutor: ${p.minimo} turnos. Pasa jugada a jugada.` :
-      (n0 === MOTOR.MAX_LEVEL ? `Turno ${modoSol}: se cosechan ${L} ${L > 1 ? 'abejas' : 'abeja'}.` : `Turno ${modoSol}: ${L} ${L > 1 ? 'celdas' : 'celda'} de ${MOTOR.NOMBRE_NIVEL[n0]} suben a ${MOTOR.NOMBRE_NIVEL[n0 + 1]}.`);
+      (mixta ? `Turno ${modoSol}: ${L} celdas suben 1 nivel (rampa).` :
+       n0 === MOTOR.MAX_LEVEL ? `Turno ${modoSol}: se cosechan ${L} ${L > 1 ? 'abejas' : 'abeja'}.` :
+       `Turno ${modoSol}: ${L} ${L > 1 ? 'celdas' : 'celda'} de ${MOTOR.NOMBRE_NIVEL[n0]} suben a ${MOTOR.NOMBRE_NIVEL[n0 + 1]}.`);
     $('solcont').textContent = `${modoSol} / ${p.minimo}`;
   } else if (fin) { aviso.textContent = fin.texto; aviso.className = fin.gana ? 'bien' : 'mal'; }
   else {
     aviso.textContent = motivoSeleccion();
-    if (sel.length && !MOTOR.isValidDrag(s, sel) && (new Set(sel.map(i => s.height[i])).size > 1 || sel.length > s.step)) aviso.className = 'mal';
+    if (sel.length && !MOTOR.isValidDrag(s, sel) && ((!s.tieneRampas && new Set(sel.map(i => s.height[i])).size > 1) || sel.length > s.step)) aviso.className = 'mal';
   }
   $('bjuego').hidden = enSol; $('bsol').hidden = !enSol; $('bentrada').hidden = enSol;
   $('bjugar').hidden = modoEntrada !== 'tocar'; $('blimpiar').hidden = modoEntrada !== 'tocar';

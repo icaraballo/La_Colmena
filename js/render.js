@@ -68,7 +68,7 @@ function computeLayout(width, height, arriba = height > width * 1.1 ? 0.3 : 0.5,
 // celdas que existen llenen el hueco, sin pasar de `maxR` de radio.
 function encuadrar(s, width, height, maxR) {
   const vivas = [];
-  for (let i = 0; i < s.height.length; i++) if (existe(s, i)) vivas.push(i);
+  for (let i = 0; i < s.height.length; i++) if (!s.roto[i]) vivas.push(i);
   if (!vivas.length) return;
   const R = layout.R, w = layout.w, alto = MAX_LEVEL * LIFT;
   const x0 = Math.min(...vivas.map(i => layout.cx[i])) - w / 2, x1 = Math.max(...vivas.map(i => layout.cx[i])) + w / 2;
@@ -114,6 +114,7 @@ function subidaDe(s, i, now = relojSubida) {
 
 // Altura en píxeles a la que se dibuja la cara de arriba de una celda.
 function topY(s, i) {
+  if (s.cerrada[i]) return layout.cy[i];
   const sub = subidaDe(s, i), h = sub ? sub.h : s.height[i];
   return layout.cy[i] - Math.max(0, h - 1) * LIFT;
 }
@@ -213,11 +214,40 @@ function draw(ctx, s, ui, now) {
     // lienzo, que dibuja al doble: 0,6 px). Proporcional a R, igual en cualquier
     // móvil. La selección sigue siendo continua y gruesa, con halo: no se confunden.
     if (s.cerrada[i]) {
-      if (ui.abriria && ui.abriria.includes(i)) {
+      const x = layout.cx[i], y = layout.cy[i];
+      if (s.puzle) {
+        // Puzzle (Cap. 8, T-60): celda cerrada con su nivel visible atenuado para
+        // poder planificar cuál abrir. Al jugar en una vecina se desbloquea con ese nivel.
+        const h = s.height[i];
+        hexPath(ctx, x, y, R * 0.94);
+        ctx.fillStyle = shade(LEVEL_COLORS[h], 0.40);
+        ctx.fill();
+        if (ui.abriria && ui.abriria.includes(i)) {
+          ctx.save();
+          ctx.globalAlpha = 0.6 + 0.3 * Math.sin((now || 0) / 140);
+          ctx.strokeStyle = '#E6B872';
+          ctx.lineWidth = 2.4 * PX;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.strokeStyle = 'rgba(237,228,211,0.68)';
+          ctx.lineWidth = R * 0.09;
+          ctx.setLineDash([R * 0.18, R * 0.14]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (!ui.sinNumeros) {
+          ctx.font = `600 ${Math.round(R * 0.52)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(255,245,225,0.62)';
+          ctx.fillText(String(h), x, y);
+        }
+      } else if (ui.abriria && ui.abriria.includes(i)) {
         // La cosecha que estás arrastrando la abriría (leído del motor).
         ctx.save();
         ctx.globalAlpha = 0.55 + 0.25 * Math.sin((now || 0) / 140);
-        hexPath(ctx, layout.cx[i], layout.cy[i], R * 0.94);
+        hexPath(ctx, x, y, R * 0.94);
         ctx.fillStyle = 'rgba(46,71,86,0.55)';
         ctx.fill();
         ctx.strokeStyle = '#E6B872';
@@ -225,7 +255,7 @@ function draw(ctx, s, ui, now) {
         ctx.stroke();
         ctx.restore();
       } else {
-        hexPath(ctx, layout.cx[i], layout.cy[i], R * 0.94);
+        hexPath(ctx, x, y, R * 0.94);
         ctx.strokeStyle = 'rgba(237,228,211,0.5)';
         ctx.lineWidth = R * 0.08;
         ctx.setLineDash([R * 0.18, R * 0.14]);
@@ -357,25 +387,47 @@ function draw(ctx, s, ui, now) {
     ctx.save();
     ctx.lineJoin = 'round';
     for (const i of o.rojas) {
-      if (!existe(s, i)) continue;
+      if (s.roto[i]) continue;
       hexPath(ctx, layout.cx[i], topY(s, i), R * 0.86);
       ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = R * 0.18; ctx.stroke();
       ctx.strokeStyle = '#e5484d'; ctx.lineWidth = R * 0.11; ctx.stroke();
     }
+    for (const i of (o.rampas || [])) {
+      if (s.roto[i]) continue;
+      const x = layout.cx[i], y = topY(s, i);
+      hexPath(ctx, x, y, R * 0.75);
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = R * 0.14; ctx.stroke();
+      ctx.strokeStyle = '#7ee081'; ctx.lineWidth = R * 0.08; ctx.stroke();
+      ctx.font = `700 ${Math.round(R * 0.36)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = R * 0.1; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.strokeText('⇅', x - R * 0.42, y + R * 0.42);
+      ctx.fillStyle = '#7ee081';
+      ctx.fillText('⇅', x - R * 0.42, y + R * 0.42);
+    }
     for (const i of o.marcadas) {
-      if (!existe(s, i)) continue;
+      if (s.roto[i]) continue;
       hexPath(ctx, layout.cx[i], topY(s, i), R * 0.62);
       ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = R * 0.15; ctx.stroke();
       ctx.setLineDash([R * 0.2, R * 0.13]);
       ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = R * 0.09; ctx.stroke();
       ctx.setLineDash([]);
     }
-    ctx.font = `800 ${Math.round(R * 0.5)}px system-ui, sans-serif`;
+    for (const i of (o.zonaB || [])) {
+      if (s.roto[i]) continue;
+      hexPath(ctx, layout.cx[i], topY(s, i), R * 0.62);
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = R * 0.15; ctx.stroke();
+      ctx.setLineDash([R * 0.2, R * 0.13]);
+      ctx.strokeStyle = '#6ee7ff'; ctx.lineWidth = R * 0.09; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.font = `800 ${Math.round(R * (o.tipo === 'alterna' ? 0.44 : 0.5))}px system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const [i, letra] of Object.entries(o.letras)) {
       const x = layout.cx[i] + R * 0.5, y = topY(s, Number(i)) - R * 0.48;
       ctx.lineWidth = R * 0.12; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(letra, x, y);
-      ctx.fillStyle = '#ffd23f'; ctx.fillText(letra, x, y);
+      ctx.fillStyle = (o.tipo === 'alterna' && letra === 'B') ? '#6ee7ff' : '#ffd23f';
+      ctx.fillText(letra, x, y);
     }
     ctx.restore();
   }

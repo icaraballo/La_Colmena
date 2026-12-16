@@ -98,7 +98,12 @@ function redraw(now = performance.now()) {
 // cerradas que toca (v10). Lo dice el motor (celdasQueAbriria), no la interfaz.
 // Si toca más de las que gana, se resaltan todas: cuáles se abren es al azar.
 function abririaAhora(ready) {
-  if (!ready || !CONFIG_MODO[S.modo].abre || drag.fuera) return null;
+  if (!ready || drag.fuera) return null;
+  if (S.abreVecinas) {
+    const tocadas = cerradasQueToca(S, drag.cells);
+    return tocadas.length ? { tocadas, gana: tocadas.length, abre: tocadas.length } : null;
+  }
+  if (!CONFIG_MODO[S.modo].abre) return null;
   if (nivelCadena(S, drag.cells) !== MAX_LEVEL) return null;
   const q = celdasQueAbriria(S, drag.cells);
   return q.abre ? q : null;
@@ -1618,12 +1623,13 @@ function pintarCapitulos() {
     const info = ab.capitulos[c.n];
     if (!info.abierto) {
       html += `<div class="pz-cap cerrado"><h3>Capítulo ${c.n} <b>🔒</b></h3>` +
-        (c.nuevos.length ? '<p>Objetivos nuevos.</p>' : '') +
+        (c.nuevos.length ? '<p>Objetivos nuevos.</p>' : c.explica ? '<p>Mecánica nueva.</p>' : '') +
         `<p>Para abrirlo: ${anterior.info.necesita} niveles ${anterior.info.total > anterior.info.nucleo ? `de los ${anterior.info.nucleo} primeros ` : ''}del capítulo ${anterior.n} · llevas ${anterior.info.resueltosNucleo}</p></div>`;
     } else {
       // En el primer capítulo todo es nuevo: las líneas van sin la marca.
       const lineas = c.n === 0 ? '<p>Tutorial</p>'
-        : c.nuevos.map(t => `<p>${c.n === primero ? '' : '<b class="nuevo">Nuevo</b> · '}${OBJETIVO_INFO[t].explica}</p>`).join('');
+        : (c.explica ? `<p><b class="nuevo">Nuevo</b> · ${c.explica}</p>` : '') +
+          c.nuevos.map(t => `<p>${c.n === primero ? '' : '<b class="nuevo">Nuevo</b> · '}${OBJETIVO_INFO[t].explica}</p>`).join('');
       html += `<div class="pz-cap"><h3>Capítulo ${c.n} <b>★ ${info.estrellas} / ${info.total * 3}</b></h3>` +
         lineas + '<div class="pz-niveles">';
       for (const p of PUZLES.filter(x => x.capitulo === c.n).sort((a, b) => a.orden - b.orden)) {
@@ -1736,9 +1742,15 @@ function pintarHudPuzle() {
   const o = objetivoPuzle(S), g = progresoPuzle(S), p = S.puzle;
   setText('pz-frase', o.frase + '.');
   const ley = [];
-  if (o.marcadas.length && o.tipo !== 'orden') ley.push(`<span><i style="border:2.4px dashed #ffd23f"></i>${o.tipo === 'panal' ? `marcada · déjala en ${NOMBRE_NIVEL[o.nivel]}` : 'marcada'}</span>`);
+  if (o.marcadas.length && o.tipo !== 'orden' && o.tipo !== 'alterna') ley.push(`<span><i style="border:2.4px dashed #ffd23f"></i>${o.tipo === 'panal' ? `marcada · déjala en ${NOMBRE_NIVEL[o.nivel]}` : 'marcada'}</span>`);
   if (o.tipo === 'orden') ley.push('<span><i style="border:2.4px dashed #ffd23f"></i>A y B</span>');
+  if (o.tipo === 'alterna') {
+    ley.push('<span><i style="border:2.4px dashed #ffd23f"></i>zona A</span>');
+    ley.push('<span><i style="border:2.4px dashed #6ee7ff"></i>zona B</span>');
+  }
   if (o.rojas.length) ley.push('<span><i style="border:2.4px solid #e5484d"></i>roja: no se cosecha</span>');
+  if (o.rampas && o.rampas.length) ley.push('<span><i style="border:2.2px solid #7ee081"></i>rampa ⇅: une dos niveles seguidos</span>');
+  if (p.cerradasIni > 0) ley.push('<span><i style="border:2.2px dashed rgba(237,228,211,0.7)"></i>cerrada: juega al lado</span>');
   setHtml('pz-leyenda', ley.join(''));
   setText('pz-turno', S.turn);
   setText('pz-limite', `/ ${p.limite}`);
@@ -1754,9 +1766,16 @@ function pintarHudPuzle() {
   const c = drag.cells;
   let txt = '';
   if (!S.gameOver) {
-    if (!c.length) txt = S.step === 1 ? 'Arrastra 1 celda.' : `Arrastra ${S.step} celdas juntas al mismo nivel.`;
+    if (!c.length) txt = S.step === 1 ? 'Arrastra 1 celda.' : `Arrastra ${S.step} celdas juntas ${S.tieneRampas ? 'al mismo nivel o por una rampa' : 'al mismo nivel'}.`;
     else if (c.length < S.step) txt = `Llevas ${c.length} de ${S.step}.`;
-    else if (dragReady(S)) { const h = nivelCadena(S, c); txt = h === MAX_LEVEL ? `Suelta: cosechas ${c.length}.` : `Suelta: suben a ${NOMBRE_NIVEL[h + 1]}.`; }
+    else if (dragReady(S)) {
+      const h = nivelCadena(S, c);
+      const q = abririaAhora(true);
+      const abreTxt = q ? ` y abres ${q.abre}` : '';
+      txt = h === MAX_LEVEL ? `Suelta: cosechas ${c.length}${abreTxt}.`
+          : h === -1 ? `Suelta: cada celda sube 1 nivel${abreTxt}.`
+          : `Suelta: suben a ${NOMBRE_NIVEL[h + 1]}${abreTxt}.`;
+    }
     if (p.limite - S.turn === 1) txt = 'Último turno. ' + txt;
   }
   // La ayuda (v11.10, T-54) manda sobre lo de la jugada mientras no arrastras.
@@ -1805,12 +1824,15 @@ function pintarFinPuzle() {
   } else {
     const titulo = {
       fallo: `Sin sitio para unir ${r.paso}`, roja: 'Has cosechado una roja',
-      orden: 'La B antes que la A', limite: `Se acabaron los ${p.limite} turnos`,
+      orden: 'La B antes que la A', alternaA: 'Tocaba la zona A', alternaB: 'Tocaba la zona B',
+      limite: `Se acabaron los ${p.limite} turnos`,
     }[r.motivo];
     const porque = {
       fallo: `Tu máximo era ${r.meseta} y tocaba unir ${r.paso}.`,
       roja: 'Las rojas se pueden subir, pero no cosechar.',
       orden: 'Hay que cosechar la A primero, y no a la vez que la B.',
+      alternaA: 'En este turno tocaba cosechar en la zona A, no en la B.',
+      alternaB: 'En este turno tocaba cosechar en la zona B, no en la A.',
       limite: `Se puede en ${p.minimo}: prueba otro camino.`,
     }[r.motivo];
     setText('fin-titulo', titulo);

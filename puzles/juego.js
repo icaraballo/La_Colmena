@@ -26,7 +26,7 @@ function crearJuego(M) {
   // propósito: el buscador copia y juega millones de veces y mira el objetivo con su
   // propio seguimiento compacto; el final de un puzle (§17 de state.js) le sobra.
   // Lo que juega el modo Puzzle de verdad lo comprueban `verificar` y tests/smoke.js.
-  function estadoPuzle({ tablero = 'panal24', height, rotas = [], paso = 1 }) {
+  function estadoPuzle({ tablero = 'panal24', height, rotas = [], cerradas = [], rampas = [], paso = 1 }) {
     const t = M.TABLEROS[tablero];
     if (!t) throw new Error(`tablero desconocido: ${tablero}`);
     if (height.length !== t.n) throw new Error(`el tablero ${tablero} tiene ${t.n} celdas, no ${height.length}`);
@@ -36,6 +36,11 @@ function crearJuego(M) {
     s.roto = new Uint8Array(t.n);
     for (const i of rotas) { s.roto[i] = 1; s.height[i] = M.AGUA; }
     s.cerrada = new Uint8Array(t.n);
+    for (const i of cerradas) s.cerrada[i] = 1;
+    s.abreVecinas = cerradas.length > 0;
+    s.rampa = new Uint8Array(t.n);
+    for (const i of rampas) s.rampa[i] = 1;
+    s.tieneRampas = rampas.length > 0;
     s.sedaHasta = new Int32Array(t.n);
     s.item = null;
     s.itemCalma = Infinity;
@@ -60,26 +65,50 @@ function crearJuego(M) {
       for (let i = 0; i < n; i++) if (s.height[i] === h && M.jugable(s, i)) { dentro[i] = 1; cuantas++; }
       if (cuantas >= k) conexos(s, dentro, k, out);
     }
+    // Con rampas (Cap. 9, T-61): subconjuntos conexos mixtos (que contienen BOTH h y h+1,
+    // con h en 0..3) enlazados por aristas válidas de rampa. Sin duplicados porque cada
+    // cadena mixta tiene par (min, max) = (h, h+1) único.
+    if (s.tieneRampas && k >= 2) {
+      for (let h = M.AGUA; h < M.MAX_LEVEL - 1; h++) {
+        const dentro = new Uint8Array(n);
+        let c0 = 0, c1 = 0;
+        for (let i = 0; i < n; i++) {
+          if (!M.jugable(s, i)) continue;
+          if (s.height[i] === h) { dentro[i] = 1; c0++; }
+          else if (s.height[i] === h + 1) { dentro[i] = 1; c1++; }
+        }
+        if (c0 && c1 && c0 + c1 >= k) {
+          const adjPair = Array.from({ length: n }, (_, u) =>
+            dentro[u] ? M.vecinas(s, u).filter(v => dentro[v] && M.enlaceRampa(s, u, v)) : []);
+          conexos(s, dentro, k, out, adjPair, sub => {
+            let t0 = false, t1 = false;
+            for (const u of sub) { if (s.height[u] === h) t0 = true; else t1 = true; if (t0 && t1) return true; }
+            return false;
+          });
+        }
+      }
+    }
     return out;
   }
 
-  function conexos(s, dentro, k, out) {
+  function conexos(s, dentro, k, out, adjCustom, filtro) {
     const n = s.height.length;
     const enSub = new Uint8Array(n);      // la celda está en el subconjunto
     const vecSub = new Uint8Array(n);     // cuántas celdas del subconjunto la tocan
     const sub = [];
-    const meter = w => { sub.push(w); enSub[w] = 1; for (const u of M.vecinas(s, w)) vecSub[u]++; };
-    const sacar = w => { sub.pop(); enSub[w] = 0; for (const u of M.vecinas(s, w)) vecSub[u]--; };
+    const vecsOf = adjCustom ? u => adjCustom[u] : u => M.vecinas(s, u);
+    const meter = w => { sub.push(w); enSub[w] = 1; for (const u of vecsOf(w)) vecSub[u]++; };
+    const sacar = w => { sub.pop(); enSub[w] = 0; for (const u of vecsOf(w)) vecSub[u]--; };
 
     function extender(ext, v) {
-      if (sub.length === k) { out.push(sub.slice()); return; }
+      if (sub.length === k) { if (!filtro || filtro(sub)) out.push(sub.slice()); return; }
       ext = ext.slice();
       while (ext.length) {
         const w = ext.pop();
         // Vecinas «exclusivas» de w: ni en el subconjunto ni tocándolo ya, y de
         // índice mayor que el ancla. Es lo que evita contar dos veces lo mismo.
         const nuevas = [];
-        for (const u of M.vecinas(s, w)) if (u > v && dentro[u] && !enSub[u] && !vecSub[u]) nuevas.push(u);
+        for (const u of vecsOf(w)) if (u > v && dentro[u] && !enSub[u] && !vecSub[u]) nuevas.push(u);
         meter(w);
         extender(ext.concat(nuevas), v);
         sacar(w);
@@ -89,7 +118,7 @@ function crearJuego(M) {
     for (let v = 0; v < n; v++) {
       if (!dentro[v]) continue;
       meter(v);
-      extender(M.vecinas(s, v).filter(u => u > v && dentro[u]), v);
+      extender(vecsOf(v).filter(u => u > v && dentro[u]), v);
       sacar(v);
     }
   }
@@ -108,8 +137,10 @@ function crearJuego(M) {
     const tipo = OBJ.TIPOS[o.tipo];
     if (!tipo) throw new Error(`objetivo desconocido: ${o.tipo}`);
 
+    const conCerradas = !!(nivel.cerradas && nivel.cerradas.length);
+
     // Un estado del motor que se puede consultar (no modificar).
-    const vista = e => { plantilla.height = e.h; plantilla.step = e.step; return plantilla; };
+    const vista = e => { plantilla.height = e.h; plantilla.step = e.step; if (conCerradas) plantilla.cerrada = e.c; return plantilla; };
     const objetivo = e => tipo.cumplido(e, o);
 
     function aplicar(e, cells) {
@@ -118,25 +149,28 @@ function crearJuego(M) {
       if (tipo.rompe && tipo.rompe(e, o, cells, cosecha)) return null;
       const s = Object.assign({}, plantilla);
       s.height = e.h.slice(); s.step = e.step; s.eventos = []; s.last = null;
+      if (conCerradas) s.cerrada = e.c.slice();
       if (!M.commitTurn(s, cells)) throw new Error(`el motor rechaza una jugada que la enumeración dio por buena: ${cells}`);
-      const e2 = { h: s.height, step: s.step, ...OBJ.avanzar(e, cells, cosecha) };
+      const e2 = { h: s.height, step: s.step, ...(conCerradas ? { c: s.cerrada } : {}), ...OBJ.avanzar(e, cells, cosecha, o) };
       // Si la jugada cumple el objetivo, el nivel acaba ahí aunque el paso siguiente
       // no quepa (LC-Instrucciones §5.52). Si no lo cumple, el fallo mata la rama.
       if (s.last.type === 'fallback') return objetivo(e2) ? e2 : null;
       return e2;
     }
 
-    const huella = e => claveAlturas(e.h) + '|' + e.step + '|' + tipo.clave(e, o);
-    const viva = i => M.existe(plantilla, i);
+    const huella = e => claveAlturas(e.h) + (conCerradas ? ':' + claveAlturas(e.c) : '') + '|' + e.step + '|' + tipo.clave(e, o);
+    // viva: no es un hueco permanente (una cerrada puede abrirse y cosecharse después).
+    const viva = i => !plantilla.roto[i];
+    const vecs = u => M.vecinas(plantilla, u);
 
     return {
-      inicial: { h: plantilla.height.slice(), step: plantilla.step, ...OBJ.seguimientoInicial(o) },
+      inicial: { h: plantilla.height.slice(), step: plantilla.step, ...(conCerradas ? { c: plantilla.cerrada.slice() } : {}), ...OBJ.seguimientoInicial(o) },
       jugadas: e => jugadas(vista(e)),
       aplicar, objetivo, huella,
       // Para buscarPrimera (v11.10): antes las jugadas de celdas más altas, que son
       // las que llegan a cosechar. Medido: la peor desviación de C5-10, 1,6 s → 36 ms.
       ordenar: (e, js) => js.sort((a, b) => e.h[b[0]] - e.h[a[0]]),
-      poda: (e, quedan) => tipo.poda(e, o, quedan, viva),
+      poda: (e, quedan) => tipo.poda(e, o, quedan, viva, vecs),
     };
   }
 

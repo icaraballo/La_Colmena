@@ -19,7 +19,7 @@ const src = FILES
   .join('\n');
 
 const M = vm.runInThisContext('(function () {\n' + src + `
-  return { createState, commitTurn, isValidDrag, jugable, existe, vecinas, rng,
+  return { createState, commitTurn, isValidDrag, jugable, existe, vecinas, rng, cerradasQueToca, enlaceRampa,
            TABLEROS, MODOS, AGUA, MAX_LEVEL, NOMBRE_NIVEL, CERRADAS_EXPANSION,
            OBJETIVO_INFO, PUZZLE_MARGEN, crearPuzle, seguimientoPuzle, avanzarPuzle,
            cumplidoPuzle, rompePuzle, estrellasPuzle };

@@ -1209,7 +1209,83 @@ eq(T.bonusMultiplier(24), 14, 'bonus del tablero entero');
     const pa = T.progresoPuzle(T.crearPuzle(nivelAp));
     eq(`${pa.valor}/${pa.de}`, '2/3', 'progresoPuzle: dos de tres celdas ya en el nivel');
   }
-  ok(Object.keys(T.OBJETIVO_INFO).length === 10, 'OBJETIVO_INFO tiene los diez tipos');
+  // Exacta (Cap. 7, T-59): cosechar exactamente N celdas; cosechar de más no pierde al instante, sólo no cuenta.
+  {
+    const nvEx = trozo([0, 1, 4, 5, 6], [5, 5, 4, 5, 4], 3, { tipo: 'exacta', n: 3 }, 1);
+    const se = jugar(nvEx, [[0, 1, 5]]);
+    ok(se.puzle.resultado && se.puzle.resultado.gana, 'exacta: gana al cosechar exactamente N celdas');
+    const nvMas = trozo([0, 1, 4, 5, 6, 10, 11], [5, 5, 5, 5, 0, 0, 0], 4, { tipo: 'exacta', n: 3 }, 2);
+    const sm = jugar(nvMas, [[0, 1, 4, 5]]);
+    ok(!sm.gameOver && !sm.puzle.resultado, 'exacta: cosechar más de N no cuenta ni pierde al instante');
+    eq(T.progresoPuzle(sm).valor, 0, 'exacta: sigue en 0 tras cosechar más de N');
+  }
+  // Alterna (Cap. 7, T-59): alternar cosechas entre zona A y zona B empezando por A.
+  {
+    const objAlt = { tipo: 'alterna', zonaA: [0, 1], zonaB: [10, 11], n: 3 };
+    const nvAlt = trozo([0, 1, 4, 5, 6, 10, 11], [5, 4, 4, 4, 5, 5, 5], 1, objAlt, 4);
+    const sBprimero = jugar(nvAlt, [[10]]);
+    eq(sBprimero.puzle.resultado && sBprimero.puzle.resultado.motivo, 'alternaA', 'alterna: cosechar zona B cuando toca A pierde');
+    const sDobA = jugar(trozo([0, 1, 4, 5, 6, 10, 11], [5, 5, 0, 0, 5, 5, 5], 1, objAlt, 4), [[0], [1, 6]]);
+    eq(sDobA.puzle.resultado && sDobA.puzle.resultado.motivo, 'alternaB', 'alterna: cosechar zona A cuando toca B pierde');
+    const sJuntas = jugar(trozo([0, 1, 4, 5, 10, 11], [5, 0, 5, 5, 5, 0], 4, { tipo: 'alterna', zonaA: [0], zonaB: [10], n: 2 }, 1), [[0, 4, 5, 10]]);
+    eq(sJuntas.puzle.resultado && sJuntas.puzle.resultado.motivo, 'alternaA', 'alterna: cosechar A y B a la vez pierde');
+    const sBien = jugar(nvAlt, [[0], [10, 11], [1, 4, 5], [1, 4, 5, 6]]);
+    ok(sBien.puzle.resultado && sBien.puzle.resultado.gana, 'alterna: A → B → A gana');
+    const sNeutro = jugar(nvAlt, [[6]]);
+    ok(!sNeutro.gameOver && T.progresoPuzle(sNeutro).valor === 0 && T.progresoPuzle(sNeutro).etiqueta === 'Toca A',
+       'alterna: una cosecha fuera de A y B no rompe ni avanza');
+    const oAlt = T.objetivoPuzle(T.crearPuzle(nvAlt));
+    eq(oAlt.frase, 'Cosecha alternando zonas: A → B → A', 'alterna: la frase dice la secuencia');
+    eq(oAlt.letras[0] + oAlt.letras[10], 'AB', 'alterna: objetivoPuzle marca letras A y B');
+  }
+  // Celdas cerradas y abrir (Cap. 8, T-60): cualquier jugada vecina abre todas las cerradas adyacentes conservando su nivel.
+  {
+    const nvAb = { ...trozo([0, 1, 4, 5, 6, 10, 11], [2, 3, 2, 3, 4, 3, 4], 1, { tipo: 'abrir' }, 2), cerradas: [1, 5, 6, 10, 11] };
+    const sAb = T.crearPuzle(nvAb);
+    ok(!T.isValidDrag(sAb, [5]), 'cerradas: no se puede arrastrar una celda cerrada');
+    eq(`${T.progresoPuzle(sAb).valor}/${T.progresoPuzle(sAb).de}`, '0/5', 'abrir: progreso inicial 0/5');
+    ok(T.commitTurn(sAb, [0]), 'cerradas: se juega la vecina abierta');
+    ok(!sAb.cerrada[1] && !sAb.cerrada[5] && sAb.cerrada[6], 'cerradas: abre todas las adyacentes a la jugada y deja cerradas las lejanas');
+    eq(sAb.height[5], 3, 'cerradas: al abrirse conserva el nivel que ya tenía');
+    eq(`${T.progresoPuzle(sAb).valor}/${T.progresoPuzle(sAb).de}`, '2/5', 'abrir: progreso 2/5 tras abrir dos');
+    ok(T.commitTurn(sAb, [0, 5]), 'cerradas: la recién abierta ya es jugable en el turno siguiente');
+    ok(sAb.puzle.resultado && sAb.puzle.resultado.gana, 'abrir: gana al abrir la última celda cerrada');
+    // Objetivo normal (marcadas) sobre una celda que empieza cerrada en abeja (5).
+    const nvMC = { ...trozo([0, 1, 4, 5, 6], [4, 5, 0, 5, 0], 1, { tipo: 'marcadas', celdas: [1] }, 2), cerradas: [1] };
+    const sMC = jugar(nvMC, [[0], [0, 1]]);
+    ok(sMC.puzle.resultado && sMC.puzle.resultado.gana, 'cerradas + marcadas: abre la marcada al subir vecina y la cosecha en el turno siguiente');
+  }
+  // Rampas (Cap. 9, T-61): enlace ±1 nivel (máx 2 niveles contiguos, nunca 4↔5), cada celda sube +1 sobre su nivel.
+  {
+    const nvRam = { ...trozo([0, 1, 4, 5, 6, 10, 11], [2, 3, 2, 3, 4, 1, 5], 2, { tipo: 'escalera', n: 5 }, 4), rampas: [5] };
+    const sR = T.crearPuzle(nvRam);
+    ok(T.isValidDrag(sR, [0, 5]), 'rampas: enlaza 2 y 3 pasando por rampa');
+    ok(!T.isValidDrag(sR, [0, 1]), 'rampas: sin tocar rampa no enlaza 2 y 3');
+    const nv45 = { ...trozo([0, 1, 4, 5, 6], [4, 5, 0, 4, 5], 2, { tipo: 'escalera', n: 5 }, 4), rampas: [5] };
+    ok(!T.isValidDrag(T.crearPuzle(nv45), [5, 6]), 'rampas: nunca enlaza 4 y 5 (la cosecha es sólo de abejas)');
+    const nv3n = { ...trozo([0, 1, 4, 5, 6], [1, 2, 0, 2, 3], 3, { tipo: 'escalera', n: 5 }, 4), rampas: [1, 5] };
+    ok(!T.isValidDrag(T.crearPuzle(nv3n), [0, 5, 6]), 'rampas: máximo dos niveles contiguos en una cadena (no 1-2-3)');
+    // pasoDeCadena con rampa: 0 (2) → 5 (3, rampa) → 4 (2) entra; 5 (3) → 6 (4) se rechaza (serían 3 niveles).
+    let cad = { cells: [0], desde: [-1], trail: [0], deshaciendo: false };
+    cad = T.pasoDeCadena(sR, cad, 5);
+    eq(cad.cells.join(','), '0,5', 'pasoDeCadena con rampa: salta de 2 a 3');
+    const sR3 = T.crearPuzle({ ...nvRam, paso: 3 });
+    let cad3 = T.pasoDeCadena(sR3, { cells: [0], desde: [-1], trail: [0], deshaciendo: false }, 5);
+    const pq = {};
+    const rej = T.pasoDeCadena(sR3, cad3, 6, pq);
+    eq(rej.cells.length, 2, 'pasoDeCadena con rampa: rechaza un tercer nivel (2, 3, 4)');
+    eq(pq.motivo, 'nivel', '…con motivo nivel');
+    cad3 = T.pasoDeCadena(sR3, cad3, 4);
+    eq(cad3.cells.join(','), '0,5,4', 'pasoDeCadena con rampa: puede volver al primer nivel (2, 3, 2)');
+    // commitTurn sube cada celda +1 respecto a su propio nivel.
+    ok(T.commitTurn(sR, [0, 5]), 'rampas: commitTurn acepta cadena mixta');
+    eq(`${sR.height[0]},${sR.height[5]}`, '3,4', 'rampas: cada celda sube +1 sobre su propio nivel (2→3 y 3→4)');
+    // biggestCoherentArea cuenta componentes con rampa (sin falso fallo).
+    const sMax = T.crearPuzle({ ...trozo([0, 5, 6], [2, 3, 2], 3, { tipo: 'escalera', n: 3 }, 1), rampas: [5] });
+    eq(T.biggestCoherentArea(sMax), 3, 'rampas: biggestCoherentArea incluye componentes mixtas con rampa');
+    eq(T.objetivoPuzle(sMax).rampas.join(','), '5', 'rampas: objetivoPuzle expone las rampas');
+  }
+  ok(Object.keys(T.OBJETIVO_INFO).length === 13, 'OBJETIVO_INFO tiene los trece tipos');
   // La línea «Nuevo · …» de los capítulos (v11.1): una frase por tipo, sin números.
   for (const [t, info] of Object.entries(T.OBJETIVO_INFO))
     ok(typeof info.explica === 'string' && info.explica.endsWith('.') && !/\d/.test(info.explica), `OBJETIVO_INFO.${t} tiene su explica`);

@@ -100,6 +100,25 @@ seccion('La enumeración de jugadas, contra la fuerza bruta');
   }
   eq(casos, 108, 'casos de la enumeración');
   eq(distintos, 0, 'casos en que la enumeración no coincide con la fuerza bruta');
+
+  // Enumeración con rampas (Cap. 9, T-61), también contra la fuerza bruta.
+  let casosR = 0, distintosR = 0;
+  const n24 = M.TABLEROS.panal24.n;
+  for (let rep = 0; rep < 9; rep++) for (let k = 1; k <= 4; k++) {
+    const height = Array.from({ length: n24 }, () => a.int(6));
+    const rotas = [...Array(n24).keys()].filter(() => a.int(6) === 0);
+    const vivasR = [...Array(n24).keys()].filter(i => !rotas.includes(i));
+    const rampas = vivasR.filter(() => a.int(5) === 0).slice(0, 4);
+    if (!rampas.length && vivasR.length) rampas.push(vivasR[0]);
+    const s = estadoPuzle({ tablero: 'panal24', height, rotas, rampas, paso: k });
+    const mias = jugadas(s).map(c => c.slice().sort((x, y) => x - y).join(','));
+    const unicas = new Set(mias), bruta = new Set();
+    combinaciones(n24, k, c => { if (M.isValidDrag(s, c)) bruta.add(c.join(',')); });
+    casosR++;
+    if (!(unicas.size === mias.length && unicas.size === bruta.size && [...bruta].every(x => unicas.has(x)))) distintosR++;
+  }
+  eq(casosR, 36, 'casos de enumeración con rampas');
+  eq(distintosR, 0, 'casos con rampas en que la enumeración no coincide con la fuerza bruta');
 }
 
 // ---------------------------------------------------------------------------
@@ -132,10 +151,22 @@ seccion('Las formas y las simetrías');
   ok(simetrias('hex37').every(p => huellaCanonica(transformar(nivel, p)) === h), 'girado o en espejo, el nivel es el mismo');
   ok(huellaCanonica({ ...nivel, objetivo: { tipo: 'orden', celdas: [19, 17] } }) !== h, 'en orden, cambiar A por B es otro puzle');
   ok(huellaCanonica({ ...nivel, paso: 3 }) !== h, 'otro paso de arranque es otro puzle');
+  const nivAlt = { ...nivel, objetivo: { tipo: 'alterna', zonaA: [16, 17], zonaB: [19, 20], n: 3 } };
+  const hAlt = huellaCanonica(nivAlt);
+  ok(simetrias('hex37').every(p => huellaCanonica(transformar(nivAlt, p)) === hAlt), 'alterna: girado o en espejo es el mismo');
+  ok(huellaCanonica({ ...nivel, objetivo: { tipo: 'alterna', zonaA: [19, 20], zonaB: [16, 17], n: 3 } }) !== hAlt, 'alterna: cambiar zona A por zona B es otro puzle');
+  const nivCer = { ...nivel, cerradas: [16, 17], objetivo: { tipo: 'abrir' } };
+  const hCer = huellaCanonica(nivCer);
+  ok(simetrias('hex37').every(p => huellaCanonica(transformar(nivCer, p)) === hCer), 'cerradas: girado o en espejo es el mismo');
+  ok(huellaCanonica({ ...nivCer, cerradas: [16, 20] }) !== hCer, 'cerradas: otras celdas cerradas es otro puzle');
+  const nivRam = { ...nivel, rampas: [16, 18], objetivo: { tipo: 'marcadas', celdas: [17] } };
+  const hRam = huellaCanonica(nivRam);
+  ok(simetrias('hex37').every(p => huellaCanonica(transformar(nivRam, p)) === hRam), 'rampas: girado o en espejo es el mismo');
+  ok(huellaCanonica({ ...nivRam, rampas: [16, 20] }) !== hRam, 'rampas: otras rampas es otro puzle');
 }
 
 // ---------------------------------------------------------------------------
-seccion('Los diez tipos, en niveles hechos a mano');
+seccion('Los trece tipos, en niveles hechos a mano');
 // ---------------------------------------------------------------------------
 // Un trozo de 7 celdas del panal de 24: la 5 y sus vecinas (0, 1, 4, 6, 10, 11). Para
 // cada tipo, un nivel con su mínimo, que se comprueba de tres maneras: el
@@ -143,10 +174,10 @@ seccion('Los diez tipos, en niveles hechos a mano');
 // objetivos del comprobador (sin objetivos.js).
 const VIVAS = [0, 1, 4, 5, 6, 10, 11];
 const ROTAS7 = [...Array(24).keys()].filter(i => !VIVAS.includes(i));
-const enTrozo = (niveles, paso, objetivo) => {
+const enTrozo = (niveles, paso, objetivo, cerradas, rampas) => {
   const height = Array(24).fill(0);
   VIVAS.forEach((c, k) => { height[c] = niveles[k]; });
-  return { tablero: 'panal24', rotas: ROTAS7, height, paso, objetivo };
+  return { tablero: 'panal24', rotas: ROTAS7, ...(cerradas ? { cerradas } : {}), ...(rampas ? { rampas } : {}), height, paso, objetivo };
 };
 // La fuerza bruta: rejuega cada secuencia desde cero, hasta `max` jugadas.
 function minimoBruto(nivel, max) {
@@ -177,9 +208,19 @@ const CASOS = [
   ['orden',     [5, 4, 3, 4, 5, 4, 4], 1, { tipo: 'orden', celdas: [0, 11] }, 3],
   // Todo el panal en larva (3): hay que subir las tres de nivel 2 (0, 4 y 6) sin romper el resto.
   ['aplanar',   [2, 3, 2, 3, 2, 3, 3], 1, { tipo: 'aplanar', nivel: 3, vivas: VIVAS }, 2],
+  // Exacta: subir 0, subir 1+5, cosechar exactamente 3 (0, 1, 5) en el turno 3.
+  ['exacta',    [4, 4, 0, 4, 0, 0, 0], 1, { tipo: 'exacta', n: 3 }, 3],
+  // Alterna (A → B → A): cosechar A (0), cosechar B (10,11), subir (1,4,5), cosechar A (1,4,5,6).
+  ['alterna',   [5, 4, 4, 4, 5, 5, 5], 1, { tipo: 'alterna', zonaA: [0, 1], zonaB: [10, 11], n: 3 }, 4],
+  // Abrir: 0 y 4 abiertas; 0 abre 1 y 5, luego 0+5 abre 6, 10 y 11.
+  ['abrir',     [2, 3, 2, 3, 4, 3, 4], 1, { tipo: 'abrir' }, 2, [1, 5, 6, 10, 11]],
+  // Marcada que empieza cerrada en abeja: subir 0 abre 1, luego 0+1 cosechan la marcada.
+  ['marcadas',  [4, 5, 0, 0, 0, 0, 0], 1, { tipo: 'marcadas', celdas: [1] }, 2, [1]],
+  // Rampa esencial: 0 (4) + rampa 5 (3) suben juntos (0→5, 5→4), y luego 0+1+4 cosechan en el turno 2.
+  ['marcadas',  [4, 5, 5, 3, 0, 0, 0], 2, { tipo: 'marcadas', celdas: [0] }, 2, null, [5]],
 ];
-for (const [tipo, niveles, paso, objetivo, minimo] of CASOS) {
-  const nivel = enTrozo(niveles, paso, objetivo);
+for (const [tipo, niveles, paso, objetivo, minimo, cerradas, rampas] of CASOS) {
+  const nivel = enTrozo(niveles, paso, objetivo, cerradas, rampas);
   const r = buscar(juegoDeNivel(nivel), { maxProf: 6 });
   const sinPoda = buscar({ ...juegoDeNivel(nivel), poda: null }, { maxProf: 6 });
   eq(r.minimo, minimo, `${tipo}: mínimo del resolutor`);
@@ -194,6 +235,7 @@ for (const [tipo, niveles, paso, objetivo, minimo] of CASOS) {
   eq(partidaAparte(dos({ tipo: 'rojas', celdas: [5], rojas: [6] })).jugar([5, 6]), 'cosecha una roja', 'cosechar una roja pierde');
   eq(partidaAparte(dos({ tipo: 'orden', celdas: [5, 6] })).jugar([5, 6]), 'cosecha la B antes que la A', 'cosechar la A y la B a la vez pierde');
   eq(partidaAparte(dos({ tipo: 'orden', celdas: [6, 5] })).jugar([5, 6]), 'cosecha la B antes que la A', '…se escriban como se escriban');
+  eq(partidaAparte(dos({ tipo: 'alterna', zonaA: [5], zonaB: [6], n: 2 })).jugar([5, 6]), 'toca zona A, no B', 'alterna: cosechar A y B a la vez pierde');
   const subir = partidaAparte(dos({ tipo: 'rojas', celdas: [0], rojas: [5] }));
   eq(subir.jugar([0, 1]), null, 'subir celdas que no son rojas no pierde');
   const rojas = enTrozo(CASOS[7][1], 1, CASOS[7][3]);
@@ -275,7 +317,7 @@ seccion('objetivos.js como script clásico, con el motor alrededor');
   const ctx = {};
   vm.runInNewContext(motor + '\n' + src + `
     this.O = crearObjetivos({ MAX_LEVEL, OBJETIVO_INFO, seguimientoPuzle, avanzarPuzle, cumplidoPuzle, rompePuzle });`, ctx);
-  eq(ctx.O && ctx.O.NOMBRES.length, 10, 'sin module, crearObjetivos queda declarada y da los diez tipos');
+  eq(ctx.O && ctx.O.NOMBRES.length, 13, 'sin module, crearObjetivos queda declarada y da los trece tipos');
   eq(ctx.O.TIPOS.rojas.frase({ celdas: [3], rojas: [4] }), 'Cosecha la celda marcada sin cosechar ninguna roja', 'y las frases salen de OBJETIVO_INFO');
 }
 

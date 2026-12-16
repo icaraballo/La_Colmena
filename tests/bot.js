@@ -161,6 +161,30 @@ function candidatas(s, R) {
       const clave = c.slice().sort((a, b) => a - b).join(',');
       if (!vistas.has(clave)) vistas.set(clave, c);
     }
+    // Con rampas (Cap. 9): también plantear jugadas mixtas (h, h+1) por aristas válidas de rampa.
+    if (s.tieneRampas && !s.danza && s.step >= 2 && s.height[inicio] < T.MAX_LEVEL) {
+      const h0 = s.height[inicio], L = s.step;
+      const pares = [];
+      if (h0 < T.MAX_LEVEL - 1) pares.push(h0);
+      if (h0 > T.AGUA) pares.push(h0 - 1);
+      for (const h of pares) {
+        const visto = new Uint8Array(s.height.length); visto[inicio] = 1;
+        const c = [inicio], cola = [inicio];
+        while (cola.length && c.length < L) {
+          const u = cola.shift();
+          for (const v of shuffled(T.vecinas(s, u), R)) {
+            if (visto[v] || !jugable(s, v)) continue;
+            if (s.height[v] !== h && s.height[v] !== h + 1) continue;
+            if (!T.enlaceRampa(s, u, v)) continue;
+            visto[v] = 1; c.push(v); cola.push(v);
+            if (c.length === L) break;
+          }
+        }
+        if (c.length !== L || !T.isValidDrag(s, c)) continue;
+        const clave = c.slice().sort((a, b) => a - b).join(',');
+        if (!vistas.has(clave)) vistas.set(clave, c);
+      }
+    }
   }
   return [...vistas.values()];
 }
@@ -195,10 +219,15 @@ function falta(k) {
   const o = k.puzle.objetivo, p = T.progresoPuzle(k);
   let d = 1 - Math.min(1, p.valor / p.de);
   const pend = k.puzle.seg.pend;
-  if (pend.length) d += 0.5 * pend.reduce((a, i) => a + T.MAX_LEVEL - k.height[i], 0) / (o.celdas.length * (T.MAX_LEVEL + 1));
-  if (o.tipo === 'aplanar') d += 0.5 * o.vivas.reduce((a, i) => a + Math.abs(o.nivel - k.height[i]), 0) / (o.vivas.length * T.MAX_LEVEL);
-  if (o.tipo === 'panal') d += 0.5 * o.celdas.reduce((a, i) => a + Math.abs(o.nivel - k.height[i]), 0) / (o.celdas.length * T.MAX_LEVEL);
+  if (pend.length) d += 0.5 * pend.reduce((a, i) => a + T.MAX_LEVEL - k.height[i] + (k.cerrada[i] ? 1 : 0), 0) / (o.celdas.length * (T.MAX_LEVEL + 1));
+  if (o.tipo === 'aplanar') d += 0.5 * o.vivas.reduce((a, i) => a + Math.abs(o.nivel - k.height[i]) + (k.cerrada[i] ? 1 : 0), 0) / (o.vivas.length * T.MAX_LEVEL);
+  if (o.tipo === 'panal') d += 0.5 * o.celdas.reduce((a, i) => a + Math.abs(o.nivel - k.height[i]) + (k.cerrada[i] ? 1 : 0), 0) / (o.celdas.length * T.MAX_LEVEL);
   if (o.tipo === 'grande' || o.tipo === 'escalera') d += 0.5 * Math.max(0, o.n - k.step) / o.n;
+  if (o.tipo === 'exacta') d += (k.step > o.n && !k.puzle.seg.exacta) ? 5 : 0.5 * Math.max(0, o.n - k.step) / o.n;
+  if (o.tipo === 'alterna') {
+    const toca = ((k.puzle.seg.alt || 0) % 2 === 0) ? o.zonaA : o.zonaB;
+    d += 0.5 * Math.min(...toca.map(i => T.MAX_LEVEL - k.height[i] + (k.cerrada[i] ? 1 : 0))) / (T.MAX_LEVEL + 1);
+  }
   return d;
 }
 
