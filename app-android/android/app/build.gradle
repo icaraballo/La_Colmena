@@ -13,7 +13,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // versionCode sube en 1 con cada .aab que se sube a Play; versionName = la versión del juego.
-        versionCode 16
+        versionCode 17
         versionName "11.38"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
