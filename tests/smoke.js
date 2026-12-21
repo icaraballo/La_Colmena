@@ -1896,6 +1896,14 @@ eq(T.bonusMultiplier(24), 14, 'bonus del tablero entero');
   ok(!malos.length, `todos los <script src> llevan ?v=${v}${malos.length ? ': falta en ' + malos.join(', ') : ''}`);
   const pkg = require('../package.json');
   eq(pkg.version, '0.' + v, 'package.json y VERSION dicen la misma versión');
+  // Novedades y versión nueva (v11.38): version.json (lo mira la web), build.gradle, las novedades de esta versión y la pieza común.
+  const fs = require('fs'), p = require('path'), raizV = f => fs.readFileSync(p.join(__dirname, '..', f), 'utf8');
+  eq(JSON.parse(raizV('version.json')).version, v, 'version.json dice la misma versión');
+  ok(raizV('app-android/android/app/build.gradle').includes(`versionName "${v}"`), `build.gradle dice versionName "${v}"`);
+  ok(new RegExp(`'${v.replace('.', '\\.')}':\\s*\\[`).test(raizV('js/novedades.js')), `js/novedades.js tiene las novedades de la ${v} (pon [] si no hay nada que contar)`);
+  ok(/"@capawesome\/capacitor-app-update"/.test(raizV('app-android/package.json')), 'la app lleva el plugin de actualizar desde Play');
+  const delVault = p.join(__dirname, '..', '..', 'Vault_Proyectos', 'Comun', 'avisos-version.js');
+  if (fs.existsSync(delVault)) ok(fs.readFileSync(delVault, 'utf8') === raizV('js/avisos-version.js'), 'js/avisos-version.js es igual que la del vault (Vault_Proyectos/Comun/)');
 }
 
 // --- la revisión de la v11.17 ---------------------------------------------------------------------
@@ -1906,7 +1914,7 @@ eq(T.bonusMultiplier(24), 14, 'bonus del tablero entero');
   // §9: la CSP, sin scripts dentro del HTML ni onclick= (la CSP los bloquearía).
   const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   ok(/script-src 'self'(;|$)/.test(csp), "la CSP sólo deja scripts propios");
-  ok(/connect-src https:\/\/docs\.google\.com/.test(csp) && T.OPINION_FORM.startsWith('https://docs.google.com/'), 'la CSP deja enviar a opinar');
+  ok(/connect-src 'self' https:\/\/docs\.google\.com(;|$)/.test(csp) && T.OPINION_FORM.startsWith('https://docs.google.com/'), "la CSP deja enviar a opinar y leer version.json (sólo 'self' y Google)");
   ok(![...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)].length, 'ningún <script> dentro del HTML');
   ok(!/\son[a-z]+="/.test(html), 'ningún onclick= ni parecido en el HTML');
   // v11.32: todo lo local que carga index.html entra en la app de Android (copiar-web.mjs).

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- Qué puede cargar la página (v11.17, revisión §9): scripts e imágenes sólo
      propios; estilos propios y los de dentro del HTML; conectarse sólo al formulario
-     de Google de opinar. Si algún día se carga algo de fuera, hay que añadirlo aquí. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+     de Google de opinar y, desde la v11.38, a version.json de la propia web (avisar de versión nueva). Si algún día se carga algo de fuera, hay que añadirlo aquí. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://docs.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>La Colmena</title>
 <!-- La tarjeta del enlace (v11.14, T-56): lo que sale al pegarlo en LinkedIn o
      WhatsApp. og:image va con la dirección absoluta (las redes no resuelven rutas). -->
@@ -917,6 +917,18 @@ footer .sem{font-variant-numeric:tabular-nums}
    (hacia el número, que no se toca) y no le quita el borde de abajo. */
 .lbl .info-btn::after{height:36px;transform:translate(-50%,-36%)}
 .plagas-titulo::after,footer .sem::after,#helada::after,.enlace-priv::after{content:'';position:absolute;inset:-14px -6px}
+/* Novedades y versión nueva (v11.38, pieza común js/avisos-version.js): con el panal.
+   Cera oscura, borde de miel, el naranja de siempre en los botones y las marcas en hexágono. */
+:root{--av-fondo:#221b12;--av-texto:#ede4d3;--av-acento:#F79A1F;--av-acento-texto:#231500;--av-velo:rgba(10,8,5,.66);
+  --av-fuente:system-ui,-apple-system,sans-serif;--av-radio:16px;--av-foco:#ffd27a;
+  --av-nuevo:#5aa04a;--av-cambiado:#d98a1a;--av-quitado:#c0563a;--av-bloqueo-fondo:#12100C;--av-bloqueo-texto:#ede4d3}
+.av-bocadillo,.av-banda{border:1.5px solid #8a5a17}
+.av-pico{border-right:1.5px solid #8a5a17;border-bottom:1.5px solid #8a5a17}
+.av-etiqueta{color:#231500}
+.av-marca{width:19px;height:21px;border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.av-marca.n,.av-marca.c,.av-marca.q{color:#1a1208}
+.av-boton:hover{background:#ffa93a}
+.av-boton2,.av-cerrar{min-height:0}
 </style>
 </head>
 <body>
@@ -1566,25 +1578,28 @@ footer .sem{font-variant-numeric:tabular-nums}
 <!-- La versión en cada script (v11.14, T-56): justo después de un push, un móvil
      podía quedarse con unos ficheros nuevos y otros viejos de la caché. Tiene que
      coincidir con VERSION (lo comprueba npm test). -->
-<script src="js/constants.js?v=11.37"></script>
-<script src="js/state.js?v=11.37"></script>
-<script src="js/bot-tonto.js?v=11.37"></script>
-<script src="js/guardado.js?v=11.37"></script>
+<script src="js/constants.js?v=11.38"></script>
+<script src="js/state.js?v=11.38"></script>
+<script src="js/bot-tonto.js?v=11.38"></script>
+<script src="js/guardado.js?v=11.38"></script>
 <!-- El código de partida y el historial (v11.4): funciones puras. -->
-<script src="js/historial.js?v=11.37"></script>
-<script src="js/render.js?v=11.37"></script>
-<script src="js/input.js?v=11.37"></script>
+<script src="js/historial.js?v=11.38"></script>
+<script src="js/render.js?v=11.38"></script>
+<script src="js/input.js?v=11.38"></script>
 <!-- Los niveles del modo Puzzle (v11): sólo datos, los escribe `npm run puzles -- meter`. -->
-<script src="js/puzles.js?v=11.37"></script>
+<script src="js/puzles.js?v=11.38"></script>
 <!-- El tutorial (v11.2): sus ocho niveles, sólo datos, aparte de los de Puzzle. -->
-<script src="js/tutorial.js?v=11.37"></script>
+<script src="js/tutorial.js?v=11.38"></script>
 <!-- La pista de Puzzle (v11.10, T-54): el resolutor de la máquina, tal cual, y
      lo que lo usa. Se carga para todos; sólo busca al pedir una pista. -->
-<script src="puzles/objetivos.js?v=11.37"></script>
-<script src="puzles/buscador.js?v=11.37"></script>
-<script src="puzles/juego.js?v=11.37"></script>
-<script src="js/pista.js?v=11.37"></script>
-<script src="js/vibracion.js?v=11.37"></script>
-<script src="js/app.js?v=11.37"></script>
+<script src="puzles/objetivos.js?v=11.38"></script>
+<script src="puzles/buscador.js?v=11.38"></script>
+<script src="puzles/juego.js?v=11.38"></script>
+<script src="js/pista.js?v=11.38"></script>
+<script src="js/vibracion.js?v=11.38"></script>
+<script src="js/app.js?v=11.38"></script>
+<!-- Novedades al abrir, actualizar desde Play y aviso de versión nueva en la web (v11.38): la pieza común y lo de La Colmena. -->
+<script src="js/avisos-version.js?v=11.38"></script>
+<script src="js/novedades.js?v=11.38"></script>
 </body>
 </html>
