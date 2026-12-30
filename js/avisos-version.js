@@ -1,10 +1,10 @@
-/* avisos-version.js · pieza común v1
+/* avisos-version.js · pieza común v2 (30-12-2026: la pantalla de actualizar espera al botón, y hay uno solo)
  * El original vive en Vault_Proyectos/Comun/avisos-version.js: se cambia allí y se copia igual a cada app.
  * Explicación y lista de apps que la llevan: Vault_Proyectos/Avisos-De-Version.md
  *
  * Tres avisos al abrir la app:
- *  1. App de Android: si Google Play tiene una versión más nueva, hay que actualizar (diálogo de Play
- *     y, si se cancela, una pantalla que no deja seguir). Necesita el plugin @capawesome/capacitor-app-update.
+ *  1. App de Android: si Google Play tiene una versión más nueva, una pantalla que no deja seguir, con un
+ *     botón que abre la actualización de Play. Play no salta solo. Necesita el plugin @capawesome/capacitor-app-update.
  *  2. Web (iPhone, navegador): si se ha publicado una versión nueva (version.json), ofrece recargar.
  *  3. Novedades: la primera vez que se abre una versión nueva, un bocadillo con lo que ha cambiado.
  *
@@ -66,7 +66,7 @@
   }
 
   var CSS = [
-    '.av-velo,.av-bocadillo,.av-pico,.av-bloqueo,.av-banda,.av-boton,.av-boton2,.av-cerrar{box-sizing:border-box;}',
+    '.av-velo,.av-bocadillo,.av-pico,.av-bloqueo,.av-banda,.av-boton,.av-cerrar{box-sizing:border-box;}',
     '.av-bocadillo:focus,.av-bloqueo:focus{outline:none;}',
     '.av-velo{position:fixed;inset:0;z-index:2147483000;background:var(--av-velo,rgba(10,6,22,.6));}',
     '.av-bocadillo{position:fixed;z-index:2147483001;left:50%;transform:translateX(-50%);',
@@ -85,8 +85,8 @@
     '.av-marca.n{background:var(--av-nuevo,#1f9d62);}.av-marca.c{background:var(--av-cambiado,#d9822b);}.av-marca.q{background:var(--av-quitado,#c2410c);}',
     '.av-boton{display:block;width:100%;border:0;border-radius:var(--av-radio-boton,12px);background:var(--av-acento,#6b3fd4);color:var(--av-acento-texto,#fff);',
     ' font:inherit;font-weight:800;padding:11px;cursor:pointer;}',
-    '.av-boton:focus-visible,.av-boton2:focus-visible,.av-cerrar:focus-visible{outline:3px solid var(--av-foco,#ffd24a);outline-offset:2px;}',
-    '.av-boton2{display:block;width:100%;margin-top:8px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;opacity:.75;padding:6px;cursor:pointer;}',
+    '.av-boton:focus-visible,.av-cerrar:focus-visible{outline:3px solid var(--av-foco,#ffd24a);outline-offset:2px;}',
+    '.av-boton:disabled{opacity:.6;}',
     '.av-bloqueo{position:fixed;inset:0;z-index:2147483002;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;',
     ' padding:calc(26px + env(safe-area-inset-top,0px)) 26px calc(26px + env(safe-area-inset-bottom,0px));text-align:center;',
     ' background:var(--av-bloqueo-fondo,#1d1730);color:var(--av-bloqueo-texto,#f1ecff);font-family:var(--av-fuente,inherit);}',
@@ -218,14 +218,15 @@
     var caja = el('div', 'av-caja');
     var ok = el('button', 'av-boton', 'Actualizar');
     ok.type = 'button';
-    var tienda = el('button', 'av-boton2', 'Abrir Google Play');
-    tienda.type = 'button';
     caja.appendChild(ok);
-    caja.appendChild(tienda);
     b.appendChild(caja);
     b.appendChild(el('div', 'av-pie', 'Tu versión: ' + cfg.version + (nueva ? ' · Hay otra más nueva en Google Play' : '')));
-    ok.addEventListener('click', function () { actualizar(P); });
-    tienda.addEventListener('click', function () { try { P.openAppStore(); } catch (e) { /* nada */ } });
+    ok.addEventListener('click', function () {
+      // Un momento apagado, para que dos toques seguidos no abran Play dos veces. Vuelve siempre.
+      ok.disabled = true;
+      setTimeout(function () { ok.disabled = false; }, 1500);
+      actualizar(P);
+    });
     // Quita el bocadillo si ya estaba abierto: primero hay que actualizar.
     Array.prototype.forEach.call(document.querySelectorAll('.av-velo,.av-pico,.av-bocadillo,.av-banda'), function (n) { n.remove(); });
     document.body.appendChild(b);
@@ -233,15 +234,21 @@
     try { b.focus({ preventScroll: true }); } catch (e) { /* nada */ }
   }
 
-  // El diálogo de Play a pantalla completa: descarga, instala y reinicia la app él solo.
+  function abrirTienda(P) {
+    try { Promise.resolve(P.openAppStore()).catch(function () { /* nada */ }); } catch (e) { /* nada */ }
+  }
+
+  // El diálogo de Play a pantalla completa: descarga, instala y reinicia la app él solo. Si no puede
+  // (falla, no se permite o ya había una actualización empezada), se abre la ficha de la tienda: el
+  // botón nunca se queda sin hacer nada.
   function actualizar(P) {
-    return P.getAppUpdateInfo()
+    return conTiempo(P.getAppUpdateInfo(), 5000)
       .then(function () { return P.performImmediateUpdate(); })
       .then(function (r) {
-        // NOT_ALLOWED o FAILED: que lo haga Play desde la ficha.
-        if (r && (r.code === 2 || r.code === 4)) P.openAppStore();
+        // 0: hecho · 1: la persona lo ha cancelado. Cualquier otra cosa, a la tienda.
+        if (!r || (r.code !== 0 && r.code !== 1)) abrirTienda(P);
       })
-      .catch(function () { try { P.openAppStore(); } catch (e) { /* nada */ } });
+      .catch(function () { abrirTienda(P); });
   }
 
   function conTiempo(promesa, ms) {
@@ -256,8 +263,7 @@
     return conTiempo(P.getAppUpdateInfo(), 5000).then(function (info) {
       // 2: hay versión nueva · 3: una actualización ya empezada que hay que acabar
       if (!info || (info.updateAvailability !== 2 && info.updateAvailability !== 3)) return false;
-      pantallaBloqueo(P, true);
-      actualizar(P);
+      pantallaBloqueo(P, true);   // Play no se abre solo: tapaba la pantalla antes de poder leerla
       return true;
     }, function () { return false; }); // sin red o instalada fuera de Play: se sigue jugando
   }
@@ -357,6 +363,6 @@
       if (cfg && cfg.novedades && cfg.novedades[cfg.version]) mostrarNovedades([cfg.version]);
     },
     comparar: comparar,
-    version: 1
+    version: 2
   };
 })();
