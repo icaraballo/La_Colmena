@@ -31,7 +31,7 @@ cadena por encima.
   marcadas que se contagian, y cada una que quede al final resta puntos.
 - **Expansión**: abre el panal, celda a celda. Empiezas en el centro y las cosechas grandes abren
   el anillo cerrado; gana quien lo completa en menos turnos.
-- **Puzzle**: encuentra el camino. 75 niveles en 5 capítulos, cada uno con un objetivo y un límite
+- **Puzzle**: encuentra el camino. 225 niveles en 9 capítulos, cada uno con un objetivo y un límite
   de turnos, con estrellas, pista y solución guiada si te atascas.
 - **Panal libre**: para practicar, sin presión y sin puntos.
 
