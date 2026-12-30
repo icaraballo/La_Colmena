@@ -214,7 +214,7 @@
     }
     b.appendChild(el('div', 'av-titulo', 'Hay una versión nueva'));
     b.appendChild(el('p', null, cfg.textoBloqueo ||
-      ('Para seguir, actualiza ' + cfg.nombre + ' desde Google Play. Solo tarda un momento y no pierdes nada de lo guardado.')));
+      ('Para seguir, actualiza ' + cfg.nombre + ' desde Google Play. No pierdes nada de lo guardado.')));
     var caja = el('div', 'av-caja');
     var ok = el('button', 'av-boton', 'Actualizar');
     ok.type = 'button';
