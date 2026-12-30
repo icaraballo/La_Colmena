@@ -606,9 +606,18 @@ function cerrarPrivacidad() {
   privacidadOrigen = null;
 }
 // Ajustes (v11.25): una hoja como la de privacidad, desde el icono de la barra de los
-// modos (v11.29; antes, el pie). La vibración y «Sobre este juego»; aquí irá lo que venga (la paleta de colores…).
+// modos (v11.29; antes, el pie). El sonido (v11.39), la vibración y «Sobre este juego»; aquí irá lo que venga (la paleta de colores…).
 let ajustesAbiertos = false, ajustesOrigen = null, ajustesCierre = 0;
+let estilosAbiertos = false;
 function pintarAjustes() {
+  document.getElementById('ajuste-sonido').setAttribute('aria-checked', String(sonidoOn));
+  document.getElementById('ajuste-estilo-fila').hidden = !sonidoOn;
+  const abre = document.getElementById('ajuste-estilo');
+  setText('ajuste-estilo-cual', ESTILOS_SONIDO[estiloSonido].nombre);
+  abre.setAttribute('aria-expanded', String(estilosAbiertos));
+  const lista = document.getElementById('ajuste-estilos');
+  lista.hidden = !sonidoOn || !estilosAbiertos;
+  lista.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.estilo === estiloSonido)));
   const b = document.getElementById('ajuste-vibracion');
   b.setAttribute('aria-checked', String(vibracionOn));
   document.getElementById('ajuste-vibracion-fila').hidden = !puedeVibrar();
@@ -617,6 +626,7 @@ function abrirAjustes() {
   cerrarPop();
   clearTimeout(ajustesCierre);
   ajustesAbiertos = true;
+  estilosAbiertos = false;
   ajustesOrigen = document.activeElement;
   pintarAjustes();
   const h = document.getElementById('ajustes'), velo = document.getElementById('ajustes-fondo');
@@ -633,6 +643,28 @@ function cerrarAjustes() {
   ajustesCierre = setTimeout(() => { h.hidden = true; velo.hidden = true; }, 250);
   if (ajustesOrigen && document.contains(ajustesOrigen) && ajustesOrigen.offsetParent) ajustesOrigen.focus({ preventScroll: true });
   ajustesOrigen = null;
+}
+function cambiarSonido() {
+  fijarSonido(!sonidoOn);
+  pintarAjustes();
+  if (sonidoOn) { despertarSonido(); sonar('cosecha', { L: 4 }); } else dormirSonido();
+}
+// Tocar un estilo lo elige y suena una muestra; la lista se queda abierta para comparar.
+function montarEstilosSonido() {
+  const lista = document.getElementById('ajuste-estilos');
+  for (const [id, e] of Object.entries(ESTILOS_SONIDO)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.estilo = id;
+    b.textContent = e.nombre;
+    b.addEventListener('click', () => {
+      fijarEstiloSonido(id);
+      pintarAjustes();
+      despertarSonido();
+      sonar('cosecha', { L: 5 });
+    });
+    lista.appendChild(b);
+  }
 }
 function cambiarVibracion() {
   fijarVibracion(!vibracionOn);
@@ -667,7 +699,10 @@ async function enviarOpinion(e) {
 }
 // Si la partida acaba en el fallo de este turno, el final va detrás del fallo:
 // un patrón nuevo corta el que suena.
-function vibrarFin(nombre) { vibrar(falloEn === S.turn ? ['fallo', nombre] : nombre); }
+function vibrarFin(nombre) {
+  vibrar(falloEn === S.turn ? ['fallo', nombre] : nombre);
+  sonar(nombre, {}, true);
+}
 function pintarFin() {
   const el = document.getElementById('fin');
   const tutorial = enTutorial();
@@ -701,7 +736,8 @@ function pintarFin() {
   // fallo, el del fallo ya ha vibrado en la jugada.
   if (tutorial || cfg.puzle) {
     const r = S.puzle && S.puzle.resultado;
-    if (r && r.gana) vibrar('record'); else if (!(r && r.motivo === 'fallo')) vibrar('fin');
+    const toca = r && r.gana ? 'record' : r && r.motivo === 'fallo' ? null : 'fin';
+    if (toca) { vibrar(toca); sonar(toca, {}, true); }
   }
   if (tutorial) { pintarFinTutorial(); return; }
   if (cfg.puzle) { mostrar('puzle-pie', !abajo); pintarFinPuzle(); el.hidden = false; return; }
@@ -1248,9 +1284,12 @@ function onCommit(cells) {
   const antes = S.height.slice();
   const copia = S.puzle ? copiaPuzle(S) : null;
   const esCosecha = nivelCadena(S, cells) === MAX_LEVEL;
+  const rachaAntes = S.streak;
   if (!commitTurn(S, cells)) return;
   // La vibración (v11.25): la cosecha según su tamaño y el fallo, si lo hay.
-  vibrar(vibraJugada(esCosecha, cells.length, S.eventos.some(e => e.type === 'fallback')));
+  const hayFallo = S.eventos.some(e => e.type === 'fallback');
+  vibrar(vibraJugada(esCosecha, cells.length, hayFallo));
+  sonarJugada(esCosecha, cells.length, rachaAntes, hayFallo);
   if (copia && tutorial) {
     historiaPuzle.push(copia);
     tut.aviso = '';
@@ -3076,7 +3115,9 @@ vigilarGiro();
 window.addEventListener('DOMContentLoaded', () => {
   canvas = document.getElementById('board');
   ctx = canvas.getContext('2d');
-  initInput(canvas, () => S, onCommit, redraw, alSoltarTutorial);
+  // Antes que el arrastre: el toque que despierta el audio ya suena (v11.39).
+  for (const t of ['pointerdown', 'pointerup', 'click']) document.addEventListener(t, despertarSonido, true);
+  initInput(canvas, () => S, onCommit, redraw, alSoltarTutorial, k => sonar('celda', { k }));
   rellenarConstantes();
   // Nombres y frases de los modos desde sus tablas: el inicio y la hoja no
   // pueden discrepar.
@@ -3102,6 +3143,9 @@ window.addEventListener('DOMContentLoaded', () => {
   ['ajustes-cerrar', 'ajustes-ok', 'ajustes-fondo'].forEach(id =>
     document.getElementById(id).addEventListener('click', cerrarAjustes));
   document.getElementById('ajuste-vibracion').addEventListener('click', cambiarVibracion);
+  montarEstilosSonido();
+  document.getElementById('ajuste-sonido').addEventListener('click', cambiarSonido);
+  document.getElementById('ajuste-estilo').addEventListener('click', () => { estilosAbiertos = !estilosAbiertos; pintarAjustes(); });
   pintarTarjeta();
   pintarEscalaExpansion('normal');
   pintarEscaleras();
@@ -3323,7 +3367,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const alSalir = () => { if (pantalla === 'partida') guardarPartida(); };
   // Cerrar o recargar a mitad de un nivel es salir de él (v11.11): al volver se empieza de cero.
   window.addEventListener('pagehide', () => cerrarIntento());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) alSalir(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { alSalir(); dormirSonido(); } else if (audio) despertarSonido(); });
   window.addEventListener('pagehide', alSalir);
 
   // El panal vivo.

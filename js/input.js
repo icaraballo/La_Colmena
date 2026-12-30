@@ -137,7 +137,9 @@ function anchoPagina() {
 // `alSoltar` (v11.2), opcional: se llama al levantar el dedo con lo que había,
 // { cells, cancelada, valida }, se juegue o no. El tutorial lo usa para contar
 // lo que no ha contado (soltar fuera, soltar antes de llegar al paso).
-function initInput(canvas, getState, onCommit, redraw, alSoltar) {
+// `alSumar` (v11.39), opcional: se llama con el puesto (0, 1, 2…) de cada celda que
+// entra en la cadena. Es la nota que suena al arrastrar.
+function initInput(canvas, getState, onCommit, redraw, alSoltar, alSumar) {
   // Con el móvil tumbado, el dedo y el lienzo se giran a la página (CR-17).
   const pos = (e) => {
     const r = rectEnPagina(canvas), [x, y] = aPagina(e.clientX, e.clientY);
@@ -171,6 +173,7 @@ function initInput(canvas, getState, onCommit, redraw, alSoltar) {
     drag.active = true;
     limpiar();
     drag.cells = [i]; drag.desde = [-1]; drag.trail = [i];
+    if (alSumar) alSumar(0);
     redraw();
   });
 
@@ -188,7 +191,9 @@ function initInput(canvas, getState, onCommit, redraw, alSoltar) {
       if (porque.motivo && !(drag.rechazo && drag.rechazo.tile === i)) { drag.rechazo = { tile: i, motivo: porque.motivo }; redraw(); }
       return;
     }
+    const suma = nueva.cells.length > drag.cells.length;
     Object.assign(drag, nueva);
+    if (suma && alSumar) alSumar(drag.cells.length - 1);
     drag.rechazo = null;
     redraw();
   });

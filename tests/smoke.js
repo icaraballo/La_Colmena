@@ -2067,5 +2067,30 @@ eq(T.bonusMultiplier(24), 14, 'bonus del tablero entero');
   V.vibrar('record');   // no debe lanzar
 }
 
+// El sonido (v11.39, T-15): las melodías, puras. sonido.js se carga suelto: sin window
+// ni localStorage no debe romperse.
+{
+  const vm = require('vm');
+  const ctx = { COSECHA_GRANDE: 5, COSECHA_LIMPIA: 9 };
+  vm.createContext(ctx);
+  vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'sonido.js'), 'utf8'), ctx);
+  const V = vm.runInContext('({ melodia, tonoSonido, sonar, sonarJugada, despertarSonido, dormirSonido, ESTILOS_SONIDO, HZ_MAX, de: () => estiloSonido, fijarEstiloSonido })', ctx);
+  eq(V.de(), 'gotas', 'de serie, Gotas');
+  eq(Object.keys(V.ESTILOS_SONIDO).join(), 'gotas,madera,cristal,miel,retro', 'los cinco estilos');
+  eq(V.melodia('cosecha', 'gotas', { L: 3 }).length, 3, 'una nota por abeja');
+  eq(V.melodia('cosecha', 'gotas', { L: 5 }).length, 8, 'la grande acaba en acorde');
+  eq(V.melodia('cosecha', 'gotas', { L: 9 }).length, 15, 'la que espanta todas, con remate');
+  ok(V.melodia('cosecha', 'gotas', { L: 3, racha: 1 })[0].hz > V.melodia('cosecha', 'gotas', { L: 3 })[0].hz, 'la racha sube el tono');
+  ok(V.melodia('celda', 'gotas', { k: 1 })[0].hz > V.melodia('celda', 'gotas', { k: 0 })[0].hz, 'cada celda, más aguda');
+  for (const e of Object.keys(V.ESTILOS_SONIDO))
+    for (const q of ['celda', 'cosecha', 'fallo', 'fin', 'record']) {
+      const m = V.melodia(q, e, { k: 23, L: 24, racha: 30 });
+      ok(m.length > 0 && m.every(n => n.hz > 60 && n.hz <= V.HZ_MAX && n.t >= 0 && n.vol > 0 && n.vol <= 1), `${e}, ${q}: notas que se oyen y no chillan`);
+    }
+  V.fijarEstiloSonido('noexiste');
+  eq(V.de(), 'gotas', 'un estilo que no existe no se pone');
+  V.despertarSonido(); V.sonar('record'); V.sonarJugada(true, 5, 0, true); V.dormirSonido();   // no deben lanzar
+}
+
 console.log(`${total - fallos}/${total} comprobaciones correctas`);
 if (fallos) process.exit(1);

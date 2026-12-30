@@ -7,6 +7,10 @@
 // nada que contar. npm test comprueba que la versión actual tiene su entrada y que version.json
 // dice lo mismo que VERSION (constants.js).
 const NOVEDADES = {
+  '11.39': [
+    '+ La Colmena ya suena: al arrastrar, al cosechar, al fallar y al acabar. Con cada cosecha seguida, el tono sube.',
+    '+ Cinco estilos de sonido para elegir en Ajustes, donde también se apaga.',
+  ],
   '11.38': [
     '+ Al abrir una versión nueva, aquí verás lo que ha cambiado.',
     '+ La app te avisa cuando hay una versión nueva en Google Play y se actualiza sin salir del juego.',
